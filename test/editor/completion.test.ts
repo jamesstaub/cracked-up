@@ -39,7 +39,7 @@ describe('completion after a dot', () => {
   it('keeps going along a chain, across lines and after a half-typed name', () => {
     expect(labels("__().saw({ id: 'bass' })\n  .lowpass(500)\n  .|")).toContain('gain');
     expect(labels('__().saw().low|')).toContain('lowpass');
-    expect(labels("__.bus('drums').chain().|")).toContain('recorder');
+    expect(labels("__.bus('drums').send().|")).toContain('recorder');
     expect(labels("__('#x').chain().|")).toContain('lowpass');
   });
 
@@ -77,11 +77,12 @@ describe('completion after a dot', () => {
     for (const name of ['bpm', 'swing', 'sequence', 'steps', 'every', 'at', 'seconds', 'clear']) {
       expect(transport, name).toContain(name);
     }
-    expect(labels("__.bus('drums').|").slice(0, 6)).toEqual([
+    expect(labels("__.bus('drums').|").slice(0, 7)).toEqual([
       'name',
       'gain',
       'to',
-      'chain',
+      'detach',
+      'send',
       'insert',
       'inserts',
     ]);
@@ -429,7 +430,7 @@ describe('completion on a bus and its inserts', () => {
 
   it('follows what an insert call returns', () => {
     const next = labels("__.bus('drums').compressor({ id: 'glue' }).|");
-    expect(next.slice(0, 4)).toEqual(['to', 'chain', 'bus', 'nodes']);
+    expect(next.slice(0, 4)).toEqual(['to', 'detach', 'send', 'bus']);
     // Here `gain` is the node type.
     for (const name of ['gain', 'lowpass', 'compressor']) expect(next, name).toContain(name);
     expect(next).not.toContain('sine');
@@ -445,12 +446,12 @@ describe('completion on a bus and its inserts', () => {
     );
   });
 
-  it('follows to(), chain(), bus, nodes and inserts on from there', () => {
+  it('follows to(), detach(), send(), bus, nodes and inserts on from there', () => {
     const inserts = labels("__.bus('drums').insert().|");
     expect(labels("__.bus('drums').compressor().to('main').|")).toEqual(inserts);
-    expect(labels("__.bus('drums').to(null).|")).toEqual(labels("__.bus('drums').|"));
+    expect(labels("__.bus('drums').detach().|")).toEqual(labels("__.bus('drums').|"));
     expect(labels("__.bus('drums').compressor().bus.|")).toEqual(labels("__.bus('drums').|"));
-    const chain = labels("__.bus('drums').compressor().chain().|");
+    const chain = labels("__.bus('drums').compressor().send().|");
     expect(chain).toContain('looper');
     expect(chain).toContain('sine');
     expect(chain).toContain('split');

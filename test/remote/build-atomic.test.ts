@@ -85,7 +85,7 @@ const changed =
     __().sine({ id: 'tone', frequency: 330 }).gain({ id: 'send', gain: 0.2 }).to('aux');
     __.bus('fx').insert().lowpass({ id: 'dark', frequency: 500 });
     __.bus('fx').gain.set(0.7);
-    __.bus('fx').to(null).chain().gain({ id: 'tap', gain: 0.5 }).to('main');
+    __.bus('fx').detach().send().gain({ id: 'tap', gain: 0.5 }).to('main');
     __().sine({ id: 'extra', frequency: 550 }).gain({ id: 'extralevel', gain: 0.1 }).to('main');
     __('#level').set({ gain: 0.9 });
     __('#extralevel').set({ gain: 0.2 });
@@ -134,7 +134,7 @@ async function play(steps: readonly Step[]) {
       amount: { default: 0.5, min: 0, max: 1, drives: [{ select: '#body', param: 'gain' }] },
     },
     build(__) {
-      __.bus('in').chain().gain({ id: 'body' }).to('out');
+      __.bus('in').send().gain({ id: 'body' }).to('out');
     },
   });
   remote.flush();

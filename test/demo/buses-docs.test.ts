@@ -34,7 +34,7 @@ describe('docs: buses', () => {
   const runnable = examples.filter((block) => !block.hasAttribute('data-static')).map(text);
 
   it('has the parts other pages link to, and runnable examples', () => {
-    for (const id of ['bus-model', 'bus-cases', 'bus-chain', 'bus-recipes', 'inserts']) {
+    for (const id of ['bus-model', 'bus-cases', 'bus-send', 'bus-recipes', 'inserts']) {
       expect(page.querySelector(`#${id}`), id).not.toBeNull();
     }
     expect(runnable.length).toBeGreaterThanOrEqual(10);
@@ -117,7 +117,7 @@ const PICTURES: readonly (readonly string[])[] = [
     'crush goes to bus main',
     MAIN,
   ],
-  // 6. to(null) and two chains.
+  // 6. detach() and two chains.
   [
     'kick goes to bus drums',
     'hat goes to bus drums',
@@ -189,7 +189,7 @@ describe('docs: the routing pictures', () => {
       expect(labels('text.label.own').sort()).toEqual(
         [
           ...own.map((edge) => `to ${edge.to.slice('bus:'.length)}`),
-          ...Array<string>(detached).fill('to(null): nowhere'),
+          ...Array<string>(detached).fill('detach(): nowhere'),
         ].sort(),
       );
       expect(count('g.bus:not(.closed)')).toBe(scope.snapshot().buses.length);
@@ -217,17 +217,17 @@ describe('docs: what the buses section says you hear', () => {
   });
 
   it('a chain from a bus adds to it, and only once the chain ends somewhere', async () => {
-    expect(await level((engine) => engine.bus('drums').chain().gain(0.25).to('main'))).toBeCloseTo(
+    expect(await level((engine) => engine.bus('drums').send().gain(0.25).to('main'))).toBeCloseTo(
       1.25,
     );
-    expect(await level((engine) => engine.bus('drums').chain().gain(0.25))).toBeCloseTo(1);
+    expect(await level((engine) => engine.bus('drums').send().gain(0.25))).toBeCloseTo(1);
   });
 
   it('the copy is taken after the inserts and the level', async () => {
     const heard = await level((engine) => {
       const drums = engine.bus('drums');
       drums.gain.set(0.8);
-      drums.insert().gain(0.5).chain().gain(0.25).to('main');
+      drums.insert().gain(0.5).send().gain(0.25).to('main');
     });
     expect(heard).toBeCloseTo(0.4 + 0.4 * 0.25);
   });
@@ -240,14 +240,14 @@ describe('docs: what the buses section says you hear', () => {
     expect(heard).toBeCloseTo(0.4);
   });
 
-  it('to(null) leaves only the chains, and silence without one', async () => {
-    expect(await level((engine) => engine.bus('drums').to(null))).toBe(0);
+  it('detach() leaves only the chains, and silence without one', async () => {
+    expect(await level((engine) => engine.bus('drums').detach())).toBe(0);
     expect(
-      await level((engine) => engine.bus('drums').to(null).chain().gain(0.25).to('main')),
+      await level((engine) => engine.bus('drums').detach().send().gain(0.25).to('main')),
     ).toBeCloseTo(0.25);
     // With one chain it does the job of the insert.
     expect(await level((engine) => engine.bus('drums').insert().gain(0.25))).toBeCloseTo(0.25);
-    expect(await level((engine) => engine.bus('drums').to(null).to('main'))).toBeCloseTo(1);
+    expect(await level((engine) => engine.bus('drums').detach().to('main'))).toBeCloseTo(1);
   });
 
   it('a rebuild that no longer asks for a destination or a chain puts the bus back', async () => {
@@ -259,7 +259,7 @@ describe('docs: what the buses section says you hear', () => {
         .to('drums');
     };
     await engine.root.build((__) => {
-      __.bus('drums').to(null).chain().gain({ id: 'quiet', gain: 0.25 }).to('main');
+      __.bus('drums').detach().send().gain({ id: 'quiet', gain: 0.25 }).to('main');
       drums(__.scope);
     });
     expect(engine.root.snapshot().buses.find((bus) => bus.name === 'drums')?.to).toBeNull();

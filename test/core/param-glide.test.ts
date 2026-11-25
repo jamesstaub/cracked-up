@@ -358,7 +358,7 @@ describe('set with glide: following a moving control', () => {
         },
       },
       build(__) {
-        __.bus('in').chain().gain({ id: 'level' }).gain({ id: 'trim', gain: 0.5 }).to('out');
+        __.bus('in').send().gain({ id: 'level' }).gain({ id: 'trim', gain: 0.5 }).to('out');
       },
     });
     const context = new OfflineAudioContext(1, SAMPLE_RATE * 0.6, SAMPLE_RATE);

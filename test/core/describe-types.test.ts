@@ -27,7 +27,7 @@ const tremolo = defineMacro({
   },
   options: { shape: { type: "'sine' | 'square'", default: "'sine'", description: 'The wobble.' } },
   build(__) {
-    __.bus('in').chain().gain({ id: 'amp' }).to('out');
+    __.bus('in').send().gain({ id: 'amp' }).to('out');
     __().lfo().modulate('#amp', 'gain');
   },
   trigger() {},

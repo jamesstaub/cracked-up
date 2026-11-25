@@ -85,7 +85,7 @@ describe('remote graph building', () => {
 
   it('routes through a bus and keeps that routing across later changes', async () => {
     const { engine, scope, remote, __ } = await linked(0.2);
-    __.bus('fx').chain().gain({ id: 'wet', gain: 0.5 }).to('main');
+    __.bus('fx').send().gain({ id: 'wet', gain: 0.5 }).to('main');
     __().sampler({ id: 'dc', buffer: 'ones' }).to('fx');
     remote.flush();
     __().gain({ id: 'later' });
@@ -605,7 +605,7 @@ describe('macros defined in the sandbox', () => {
       },
     },
     build(__: ScopeApi) {
-      __.bus('in').chain().gain({ id: 'g' }).to('out');
+      __.bus('in').send().gain({ id: 'g' }).to('out');
     },
     methods: {
       level(__: ScopeApi, args: Readonly<Record<string, unknown>>) {
@@ -702,7 +702,7 @@ describe('macros defined in the sandbox', () => {
     program({
       ...boost,
       build(__: ScopeApi) {
-        __.bus('in').chain().gain({ id: 'g' }).gain({ id: 'extra' }).to('out');
+        __.bus('in').send().gain({ id: 'g' }).gain({ id: 'extra' }).to('out');
       },
     })();
     expect(scope.select('boost').first()).not.toBe(instance);
@@ -716,7 +716,7 @@ describe('macros defined in the sandbox', () => {
       type: 'wrapper',
       params: {},
       build(__) {
-        (__.bus('in').chain() as unknown as { boost(init: unknown): { to(b: string): void } })
+        (__.bus('in').send() as unknown as { boost(init: unknown): { to(b: string): void } })
           .boost({ id: 'inner' })
           .to('out');
       },

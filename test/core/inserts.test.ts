@@ -42,8 +42,8 @@ describe('bus inserts', () => {
     const long = await render((engine) => {
       engine
         .bus('drums')
-        .to(null)
-        .chain()
+        .detach()
+        .send()
         .overdrive({ id: 'grit', drive: 0.6 })
         .lowpass(900)
         .to('main');
@@ -72,7 +72,7 @@ describe('bus inserts', () => {
     same(
       filterFirst,
       await render((engine) => {
-        engine.bus('drums').to(null).chain().lowpass(400).overdrive({ drive: 0.8 }).to('main');
+        engine.bus('drums').detach().send().lowpass(400).overdrive({ drive: 0.8 }).to('main');
       }),
     );
   });
@@ -90,7 +90,7 @@ describe('bus inserts', () => {
     expect(valueAt(await engine.render(), 0.1)).toBeCloseTo(0.0625, 7);
   });
 
-  it('returns something whose to() routes the bus and whose chain() taps it', async () => {
+  it('returns something whose to() routes the bus and whose send() taps it', async () => {
     const engine = await offlineEngine(0.2);
     engine.bus('sub');
     engine.bus('sub').gain.set(0.5);
@@ -102,11 +102,11 @@ describe('bus inserts', () => {
     expect(valueAt(await engine.render(), 0.1)).toBeCloseTo(0.75, 6);
   });
 
-  it('taps the bus after its inserts with chain()', async () => {
+  it('taps the bus after its inserts with send()', async () => {
     const engine = await offlineEngine(0.2);
     constant(engine, 0.2).to(engine.bus('drums'));
-    engine.bus('drums').to(null).insert().gain(0.5).chain().gain(0.5).to('main');
-    engine.bus('drums').chain().gain(0.125).to('main');
+    engine.bus('drums').detach().insert().gain(0.5).send().gain(0.5).to('main');
+    engine.bus('drums').send().gain(0.125).to('main');
     // Both taps see the bus after its insert: 0.5 * 0.5 + 0.5 * 0.125.
     expect(valueAt(await engine.render(), 0.1)).toBeCloseTo(0.3125, 6);
   });
@@ -233,7 +233,7 @@ describe('bus inserts and scopes', () => {
         amount: { default: 0.5, min: 0, max: 1, drives: [{ select: '#level', param: 'gain' }] },
       },
       build(__) {
-        __.bus('in').chain().gain(1).to('out');
+        __.bus('in').send().gain(1).to('out');
         __.bus('out').insert().gain({ id: 'level' }).gain({ id: 'half', gain: 0.5 });
       },
     });

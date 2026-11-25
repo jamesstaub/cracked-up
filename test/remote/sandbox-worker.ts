@@ -17,7 +17,7 @@ const programs: Record<string, (remote: Remote) => void> = {
         amount: { default: 0.5, min: 0, max: 4, drives: [{ select: '#g', param: 'gain' }] },
       },
       build(__) {
-        __.bus('in').chain().gain({ id: 'g' }).to('out');
+        __.bus('in').send().gain({ id: 'g' }).to('out');
       },
       methods: {
         level(__, args) {

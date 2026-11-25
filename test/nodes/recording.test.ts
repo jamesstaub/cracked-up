@@ -111,8 +111,8 @@ describe('recorder', () => {
     engine.buffers.add('ones', ones(0.3));
     const drums = engine.scope('drums');
     const bass = engine.scope('bass');
-    drums.bus('out').chain().recorder({ id: 'stem', into: 'stem:drums', channels: 1 });
-    bass.bus('out').chain().recorder({ id: 'stem', into: 'stem:bass', channels: 1 });
+    drums.bus('out').send().recorder({ id: 'stem', into: 'stem:drums', channels: 1 });
+    bass.bus('out').send().recorder({ id: 'stem', into: 'stem:bass', channels: 1 });
     drums.chain().sampler({ id: 'dc', buffer: 'ones' }).gain(0.25).to('out');
     bass.chain().sampler({ id: 'dc', buffer: 'ones' }).gain(0.5).to('out');
     engine.select('sampler').trigger({ at: 0 });
@@ -355,8 +355,8 @@ describe('capturing any part of a graph', () => {
     const scope = engine.scope('song');
     scope
       .bus('loop-in')
-      .to(null)
-      .chain()
+      .detach()
+      .send()
       .looper({ id: 'loop', length: 0.2, channels: 1 })
       .to('main');
     // Two different chains feed the bus: a sampler through a gain, and another through a filter.
@@ -381,12 +381,12 @@ describe('capturing any part of a graph', () => {
     const engine = await offlineEngine(0.4);
     engine.buffers.add('ones', ones(0.4));
     // A tap: the bus still feeds the output, and the recorder listens in.
-    engine.bus('drums').chain().recorder({ id: 'tap', into: 'drums-take', channels: 1 });
+    engine.bus('drums').send().recorder({ id: 'tap', into: 'drums-take', channels: 1 });
     engine.chain().sampler({ id: 'dc', buffer: 'ones' }).gain(0.25).to('drums');
     // The output of a macro.
     engine.chain().polysynth({ id: 'synth' }).recorder({ id: 'syn', channels: 1 }).to('main');
     // Everything.
-    engine.bus('main').chain().recorder({ id: 'all', into: 'mix-take', channels: 1 });
+    engine.bus('main').send().recorder({ id: 'all', into: 'mix-take', channels: 1 });
 
     engine.select('#dc').trigger({ at: 0 });
     engine.select('#synth').trigger({ at: 0.05, pitch: 60, duration: 0.2 });
@@ -414,7 +414,7 @@ describe('capturing any part of a graph', () => {
     const program = (tap: boolean) =>
       scope.build((__) => {
         __().sampler({ id: 'dc', buffer: 'ones' }).gain(0.5).to('main');
-        const recorder = tap ? __.bus('main').chain() : __();
+        const recorder = tap ? __.bus('main').send() : __();
         recorder.recorder({ id: 'tape', channels: 1 });
       });
     await program(true);
@@ -447,10 +447,10 @@ describe('capturing any part of a graph', () => {
     const engine = await offlineEngine(0.2);
     engine.buffers.add('ones', ones(0.2));
     const bus = engine.bus('fx');
-    bus.chain().gain(0.5).to('main');
+    bus.send().gain(0.5).to('main');
     engine.chain().sampler({ id: 'dc', buffer: 'ones' }).to('fx');
     engine.select('#dc').trigger({ at: 0 });
-    bus.to(null).to('main').to(null);
+    bus.detach().to('main').detach();
     expect(valueAt(await engine.render(), 0.1)).toBeCloseTo(0.5, 6);
   });
 
@@ -461,7 +461,7 @@ describe('capturing any part of a graph', () => {
     const program = (detached: boolean) =>
       scope.build((__) => {
         const bus = __.bus('side');
-        if (detached) bus.to(null);
+        if (detached) bus.detach();
         __().sampler({ id: 'dc', buffer: 'ones' }).to('side');
       });
     await program(true);

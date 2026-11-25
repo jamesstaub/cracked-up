@@ -22,7 +22,7 @@ const fader = defineMacro({
   },
   shorthand: 'amount',
   build(__) {
-    __.bus('in').chain().gain({ id: 'level' }).gain({ id: 'trim' }).to('out');
+    __.bus('in').send().gain({ id: 'level' }).gain({ id: 'trim' }).to('out');
   },
 });
 
@@ -228,7 +228,7 @@ describe('macros', () => {
         amount: { default: 0.5, min: 0, max: 1, drives: [{ select: 'fader', param: 'amount' }] },
       },
       build(__) {
-        const chain = __.bus('in').chain() as unknown as Loose;
+        const chain = __.bus('in').send() as unknown as Loose;
         chain.fader!({ id: 'first' }).fader!({ id: 'second' }).to('out');
       },
     });

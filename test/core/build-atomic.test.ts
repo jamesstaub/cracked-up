@@ -60,7 +60,7 @@ const voice = defineMacro({
   },
   build(__, init) {
     if (init['fail'] === true) throw new Error('no voice');
-    __.bus('in').chain().gain({ id: 'body' }).gain({ id: 'root' }).to('out');
+    __.bus('in').send().gain({ id: 'body' }).gain({ id: 'root' }).to('out');
   },
 });
 
@@ -111,7 +111,7 @@ const changed =
     __().sine({ id: 'tone', frequency: 330 }).gain({ id: 'send', gain: 0.2 }).to('aux');
     __.bus('fx').insert().lowpass({ id: 'dark', frequency: 500 });
     __.bus('fx').gain.set(0.7);
-    __.bus('fx').to(null).chain().gain({ id: 'tap', gain: 0.5 }).to('main');
+    __.bus('fx').detach().send().gain({ id: 'tap', gain: 0.5 }).to('main');
     __().sine({ id: 'extra', frequency: 550 }).gain({ id: 'extralevel', gain: 0.1 }).to('main');
     __('#level').set({ gain: 0.9 });
     __('#extralevel').set({ gain: 0.2 });

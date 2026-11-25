@@ -162,7 +162,7 @@ describe('buildModel from a live scope', () => {
     const engine = await offlineEngine(0.1);
     const live = engine.scope('live');
     live.chain().sine({ id: 'tone' }).to('main');
-    live.bus('main').chain().recorder({ id: 'tape' });
+    live.bus('main').send().recorder({ id: 'tape' });
     expect(live.describe().edges).toEqual([{ from: 'tone', to: { bus: 'main' } }]);
 
     const reading = readScope(live);

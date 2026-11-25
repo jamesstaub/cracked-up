@@ -215,7 +215,7 @@ describe('bus inserts through a remote', () => {
         amount: { default: 0.5, min: 0, max: 1, drives: [{ select: '#level', param: 'gain' }] },
       },
       build(__) {
-        __.bus('in').chain().gain(1).to('out');
+        __.bus('in').send().gain(1).to('out');
         __.bus('out').insert().gain({ id: 'level' }).gain({ id: 'half', gain: 0.5 });
       },
     });

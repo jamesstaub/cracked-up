@@ -9,7 +9,7 @@
  * A bus is drawn as a box with its parts in the order the signal passes them: input, inserts,
  * level, output. What leaves the output is one of two things, and they are drawn differently: the
  * bus's own output on its way to the bus's destination (a heavy line, labelled `to ...`), and a
- * copy taken by a chain started with `bus.chain()` (a dashed line, labelled `copy`).
+ * copy taken by a chain started with `bus.send()` (a dashed line, labelled `copy`).
  *
  * The snapshot must be of a scope below the root, which is where the live demo runs code too. Of a
  * root scope's `main`, a snapshot says `to: null`, the same as for a bus sent nowhere.
@@ -33,7 +33,7 @@ export interface RouteUnit {
   readonly type: string;
   readonly inserts: readonly RoutePart[];
   readonly level: number;
-  /** A bus whose output has no destination (`to(null)`). */
+  /** A bus whose output has no destination (`detach()`). */
   readonly detached: boolean;
 }
 
@@ -533,7 +533,7 @@ export function renderRoute(model: RouteModel): SVGSVGElement {
         }),
       );
       labels.append(
-        svg('text', { x: endX + 11, y: endY + 4, class: 'label own' }, 'to(null): nowhere'),
+        svg('text', { x: endX + 11, y: endY + 4, class: 'label own' }, 'detach(): nowhere'),
       );
     }
   }

@@ -18,7 +18,7 @@ Buses and the graph:
   between its mix and its level: `__.bus('drums').compressor({ id: 'glue', threshold: -18 })`. The
   bus stays routed where it was, and calls follow one another in signal order.
 - What an insert call returns (`BusInserts`) has every node type as a method, `to()` (routes the
-  bus), `chain()` (starts a chain from it), `bus` and `nodes`. An insert is an ordinary node of the scope; it needs
+  bus), `send()` (starts a chain from it), `detach()`, `bus` and `nodes`. An insert is an ordinary node of the scope; it needs
   an input and an output, and can only be added from the scope that owns the bus.
 - `bus.insert()` returns the same `BusInserts` without adding anything, which is the way to a gain
   node, since `bus.gain` is the bus's level: `bus.insert().gain(0.5)`.
@@ -163,7 +163,7 @@ Demo and docs:
   The live demo gives scripts `define`, as the sandboxed demo does, so the examples run there.
 - The guide's part on buses is rewritten around one picture of a bus (input, inserts, level, output,
   destination) and six routings, each with its graph drawn from the example's own code. The docs
-  say "a chain from the bus" for `bus.chain()` and "destination" for `bus.to()` throughout.
+  say "a chain from the bus" for `bus.send()` and "destination" for `bus.to()` throughout.
 - **`engine.stopAll({ fade?, at? })`** stops everything at once: the transport stops, the main
   output fades out, every node is cut off (voices, envelopes, loops, and the tails of delays and
   reverbs), and the output fades back in. Nothing is rebuilt. A node type says what silencing means
@@ -188,6 +188,10 @@ Per-step melodies and slices:
 
 ### Changed
 
+- **Two renames on a bus.** `bus.chain()` is now `bus.send()` (a chain fed a copy of the bus's
+  output, like an aux send) and `bus.to(null)` is now `bus.detach()`. Both old forms still work and
+  log one console warning each; they are marked `@deprecated` and will be removed. They live in
+  `src/core/deprecated.ts`. `chain()` on the engine, a scope and a selection is unchanged.
 - **`scope.build()` is all or nothing.** If the builder throws, or asks for anything that cannot
   be done, the promise rejects and nothing the builder asked for has happened: nodes, values,
   connections, buses, sequences and tempo are as they were, and no event is emitted. Before, only
@@ -226,12 +230,12 @@ Per-step melodies and slices:
 - **A rebuild keeps a sampler whose buffer changed.** `build()` and `apply()` used to replace a
   sampler when its `buffer` differed; it is now kept, in `updated`, and its buffer changed in
   place. Any other creation option that changes (`choke`, `voices`) still replaces it.
-- `bus.chain()` takes its copy at the bus's output, which is now after its inserts as well as its
+- `bus.send()` takes its copy at the bus's output, which is now after its inserts as well as its
   level.
   `bus.input` is a mix node of its own in front of the inserts.
 - `apply()` now sets the inserts of the scope's buses: a description without `inserts` leaves them
   with none.
-- `bus` and `chain` can no longer be node type names, as they are members of what an insert call
+- `bus`, `send`, `detach` and `chain` can no longer be node type names, as they are members of what an insert call
   returns.
 - The live demo and the sandboxed demo use `cracked-up/editor` in place of a text box. The docs
   page's contents list keeps its own scroll.

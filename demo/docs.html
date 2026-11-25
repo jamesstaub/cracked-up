@@ -285,14 +285,14 @@ __.transport.steps('..x.', () =&gt; __('#snare').trigger());</code></pre>
               </tr>
               <tr>
                 <td>
-                  <code>bus.to('other')</code>, <code>bus.to(null)</code><br />the
+                  <code>bus.to('other')</code>, <code>bus.detach()</code><br />the
                   <strong>destination</strong>
                 </td>
                 <td>Where the output goes: another bus, or nowhere</td>
                 <td>The sound</td>
               </tr>
               <tr>
-                <td><code>bus.chain()</code><br />a <strong>chain from the bus</strong></td>
+                <td><code>bus.send()</code><br />a <strong>chain from the bus</strong></td>
                 <td>
                   Nothing in the bus. A new chain starts, fed a copy of the output (the dashed
                   line), and goes wherever you end it
@@ -348,16 +348,14 @@ __.transport.steps('xxxx', () =&gt; __('#hat').trigger());</code></pre>
           drums, so an insert on drums would process them too.
         </p>
 
-        <h4 id="bus-chain">
-          4. The group, and a processed copy beside it: <code>bus.chain()</code>
-        </h4>
+        <h4 id="bus-send">4. The group, and a processed copy beside it: <code>bus.send()</code></h4>
         <p>
           The drums as they are, with a heavily compressed copy mixed in under them (parallel
-          compression). <code>bus.chain()</code> starts an ordinary chain fed a copy of the bus's
+          compression). <code>bus.send()</code> starts an ordinary chain fed a copy of the bus's
           output. Like any chain, it is silent until it ends somewhere.
         </p>
         <pre data-graph><code>__.bus('drums')
-  .chain()
+  .send()
   .compressor({ id: 'smash', threshold: -30, ratio: 12 })
   .gain({ id: 'smash-level', gain: 0.5 })
   .to('main');
@@ -372,9 +370,9 @@ __.transport.steps('..x.', () =&gt; __('#snare').trigger());</code></pre>
           before.
         </p>
 
-        <h4 id="bus-insert-or-chain">5. Insert or chain: the same effect both ways</h4>
+        <h4 id="bus-insert-or-send">5. Insert or send: the same effect both ways</h4>
         <p>
-          The two differ by <code>.chain()</code> and the <code>.to('main')</code> a chain needs.
+          The two differ by <code>.send()</code> and the <code>.to('main')</code> a chain needs.
         </p>
         <pre data-graph><code>__.bus('drums').overdrive({ id: 'crush', drive: 0.8 });
 
@@ -383,30 +381,30 @@ __.transport.every('1/4', () =&gt; __('#kick').trigger());</code></pre>
         <p class="heard">Insert: you hear the distorted kick, and no clean kick.</p>
         <pre
           data-graph
-        ><code>__.bus('drums').chain().overdrive({ id: 'crush', drive: 0.8 }).to('main');
+        ><code>__.bus('drums').send().overdrive({ id: 'crush', drive: 0.8 }).to('main');
 
 __().sampler({ id: 'kick', buffer: 'kick' }).to('drums');
 __.transport.every('1/4', () =&gt; __('#kick').trigger());</code></pre>
         <p class="heard">
-          Chain from the bus: you hear the clean kick with the distorted kick on top. Without
+          Send from the bus: you hear the clean kick with the distorted kick on top. Without
           <code>.to('main')</code>, the clean kick alone: the chain ends nowhere.
         </p>
         <p>
           <code>.to</code> does two jobs here. On a bus, or straight after an insert, it sets the
-          bus's destination. After <code>.chain()</code> it ends that chain, as on any chain.
+          bus's destination. After <code>.send()</code> it ends that chain, as on any chain.
         </p>
 
-        <h4 id="bus-to-null">6. Heard only through its chains: <code>bus.to(null)</code></h4>
+        <h4 id="bus-detach">6. Heard only through its chains: <code>bus.detach()</code></h4>
         <p>
           The lows of the drums dry and only the highs echoed: two paths side by side, which inserts
           cannot do because they come one after another. So two chains from the bus, and
-          <code>to(null)</code> to stop the bus's own output, or the untreated drums would be heard
+          <code>detach()</code> to stop the bus's own output, or the untreated drums would be heard
           on top.
         </p>
-        <pre data-graph><code>const drums = __.bus('drums').to(null);
-drums.chain().lowpass({ id: 'lows', frequency: 300 }).to('main');
+        <pre data-graph><code>const drums = __.bus('drums').detach();
+drums.send().lowpass({ id: 'lows', frequency: 300 }).to('main');
 drums
-  .chain()
+  .send()
   .highpass({ id: 'highs', frequency: 300 })
   .tapedelay({ id: 'echo', time: 0.2 })
   .to('main');
@@ -420,10 +418,10 @@ __.transport.steps('..x.', () =&gt; __('#hat').trigger());</code></pre>
           sent nowhere is heard only through chains from it.
         </p>
         <p>
-          <code>to(null)</code> has two uses: a bus heard only through two or more chains, as here,
+          <code>detach()</code> has two uses: a bus heard only through two or more chains, as here,
           and a bus not heard at all, such as one that only feeds a
           <a href="#recording">recorder</a>. With one chain,
-          <code>bus.to(null).chain().lowpass(300).to('main')</code> is the insert
+          <code>bus.detach().send().lowpass(300).to('main')</code> is the insert
           <code>bus.lowpass(300)</code> the long way round.
         </p>
 
@@ -458,22 +456,22 @@ __.transport.steps('..x.', () =&gt; __('#hat').trigger());</code></pre>
                   The group as it is, plus something made from it: its reverb, a squashed copy
                 </td>
                 <td>
-                  A chain from the bus: <code>__.bus('drums').chain().reverb().to('main')</code>
+                  A chain from the bus: <code>__.bus('drums').send().reverb().to('main')</code>
                 </td>
-                <td><a href="#bus-chain">4</a></td>
+                <td><a href="#bus-send">4</a></td>
               </tr>
               <tr>
                 <td>To record the group without changing what is heard</td>
                 <td>
                   A chain from the bus that ends at the recorder:
-                  <code>__.bus('drums').chain().recorder()</code>
+                  <code>__.bus('drums').send().recorder()</code>
                 </td>
                 <td><a href="#bus-recipes">below</a></td>
               </tr>
               <tr>
                 <td>The group split into different paths, and heard only through them</td>
-                <td><code>to(null)</code>, and a chain from the bus for each path</td>
-                <td><a href="#bus-to-null">6</a></td>
+                <td><code>detach()</code>, and a send from the bus for each path</td>
+                <td><a href="#bus-detach">6</a></td>
               </tr>
               <tr>
                 <td>One effect shared by several sounds, each sending its own amount</td>
@@ -511,7 +509,7 @@ __.transport.steps('xxxx', () =&gt; __('#hat').trigger());</code></pre>
         </p>
         <pre data-graph><code>__.bus('drums')
   .compressor({ id: 'glue', threshold: -18, ratio: 3 })
-  .chain()
+  .send()
   .bitcrusher({ id: 'crush', bits: 4 })
   .gain(0.3)
   .to('main');
@@ -529,7 +527,7 @@ __.transport.steps('..x.', () =&gt; __('#snare').trigger());</code></pre>
         <pre
           data-static
           data-graph
-        ><code>__.bus('drums').chain().recorder({ id: 'stem', into: 'stem:drums' });</code></pre>
+        ><code>__.bus('drums').send().recorder({ id: 'stem', into: 'stem:drums' });</code></pre>
 
         <h3 id="inserts">Inserts in detail</h3>
         <p>
@@ -603,7 +601,7 @@ __.transport.sequence('dry', { steps: [0, 1], step: '1 bar' }, (ev) =&gt; {
                 <td>The inserts as a selection, in signal order</td>
               </tr>
               <tr>
-                <td><code>bus.to('other')</code>, <code>bus.to(null)</code></td>
+                <td><code>bus.to('other')</code>, <code>bus.detach()</code></td>
                 <td>
                   Sets the destination, or removes it so that only chains from the bus are heard.
                   <code>bus.to('main')</code> puts it back
@@ -611,7 +609,7 @@ __.transport.sequence('dry', { steps: [0, 1], step: '1 bar' }, (ev) =&gt; {
               </tr>
 
               <tr>
-                <td><code>bus.chain()</code></td>
+                <td><code>bus.send()</code></td>
                 <td>
                   Starts a chain fed a copy of the output, after inserts and level. Each call starts
                   another. The bus is not changed
@@ -636,7 +634,7 @@ __.transport.sequence('dry', { steps: [0, 1], step: '1 bar' }, (ev) =&gt; {
         <p>
           <strong>As data.</strong> The three are in three places. A chain from a bus is an edge
           whose <code>from</code> is the bus. Inserts are listed per bus, in order, with no edges.
-          The destination is in the scope's snapshot, <code>null</code> after <code>to(null)</code>.
+          The destination is in the scope's snapshot, <code>null</code> after <code>detach()</code>.
         </p>
         <pre
           data-static
@@ -1824,14 +1822,14 @@ __.transport.every('4 bars', () =&gt; {
         <p>
           Recorders and loopers take whatever is connected to them, not just a microphone. The usual
           way to choose what gets captured is a bus: send any number of chains to it, and start a
-          <a href="#bus-chain">chain from the bus</a> into the recorder or looper. Nothing is
+          <a href="#bus-send">chain from the bus</a> into the recorder or looper. Nothing is
           captured until you <code>trigger()</code> the recorder or looper, so a complete example
           needs three things: the routing, something playing, and a trigger.
         </p>
-        <pre><code>// ROUTING. Anything sent to 'loop-in' can be looped. to(null) stops the bus feeding the
+        <pre><code>// ROUTING. Anything sent to 'loop-in' can be looped. detach() stops the bus feeding the
 // output by itself, so its one way out is through the looper. Without it you would hear
 // everything twice.
-__.bus('loop-in').to(null).chain().looper({ id: 'loop', length: '1 bar' }).to('main');
+__.bus('loop-in').detach().send().looper({ id: 'loop', length: '1 bar' }).to('main');
 
 // SOMETHING PLAYING. Two different chains feed the bus: a synth, and a sampler through a filter.
 __().polysynth({ id: 'keys', release: 0.2 }).gain(0.5).to('loop-in');
@@ -1849,7 +1847,7 @@ __.transport.sequence('hats', { steps: 'x.xx', step: '1/8' }, (ev) =&gt; {
 // nothing is being played: what you hear is the loop.
 __.transport.every('4 bars', () =&gt; __('#loop').call('clear').trigger());</code></pre>
         <p>
-          A recorder is routed the same way. Chained from a bus without <code>to(null)</code> it
+          A recorder is routed the same way. Chained from a bus without <code>detach()</code> it
           listens in while the bus plays on as normal, and from <code>main</code> it hears
           everything:
         </p>
@@ -1863,7 +1861,7 @@ __.transport.sequence('snare', { steps: [0, 1], step: '1/4' }, (ev) =&gt; {
 });
 
 // A recorder on the whole mix, and a sampler that plays what it recorded.
-__.bus('main').chain().recorder({ id: 'tape', into: 'mix-bar' });
+__.bus('main').send().recorder({ id: 'tape', into: 'mix-bar' });
 __().sampler({ id: 'tape-play', buffer: 'mix-bar', speed: 0.5 }).to('main');
 
 // The drums play for two bars in every four. Record the second of them, exactly one bar...
@@ -1909,7 +1907,7 @@ const context = new OfflineAudioContext(2, 48000 * 60, 48000);
 const engine = await createEngine({ context });
 
 const drums = engine.scope('drums');
-drums.bus('out').chain().recorder({ id: 'stem', into: 'stem:drums' });
+drums.bus('out').send().recorder({ id: 'stem', into: 'stem:drums' });
 // ...build the drums, sending them to 'out', and the other tracks the same way...
 
 engine.select('recorder').trigger({ at: 0 });
@@ -2383,7 +2381,7 @@ __.transport.sequence('roots', { steps: [110, 98, 82.4, 73.4], step: '1 bar' }, 
                 <td>
                   Makes the inside. <code>__</code> is a scope of this instance alone, with two
                   buses already in it. Send to <code>'out'</code> and that is the macro's output.
-                  For an effect, continue from <code>__.bus('in').chain()</code>, which is whatever
+                  For an effect, continue from <code>__.bus('in').send()</code>, which is whatever
                   is connected to the macro. <code>init</code> holds every option the node was made
                   with that is not one of its parameters. Returns nothing
                 </td>
@@ -2558,7 +2556,7 @@ __.transport.sequence('roots', { steps: [110, 98, 82.4, 73.4], step: '1 bar' }, 
   type: 'sweeper',
   params: {},
   build(__) {
-    __.bus('in').chain().lowpass({ id: 'filter', frequency: 400 }).to('out');
+    __.bus('in').send().lowpass({ id: 'filter', frequency: 400 }).to('out');
   },
   methods: {
     sweep(__, args) {

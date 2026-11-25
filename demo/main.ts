@@ -46,7 +46,7 @@ __.transport.sequence('hat', { steps: euclid(5, 8), step: '1/8', swing: 0.58 }, 
 
 // --- A recording that stays in time -------------------------------------------
 // A recorder listening in on the drum bus. The bus goes on playing as normal.
-__.bus('drums').chain().recorder({ id: 'tape', into: 'drum-bar' });
+__.bus('drums').send().recorder({ id: 'tape', into: 'drum-bar' });
 
 // A sampler that plays whatever was recorded last, at half speed.
 __().sampler({ id: 'tape-play', buffer: 'drum-bar', speed: 0.5 })
@@ -60,9 +60,9 @@ __.transport.every('4 bars', () => {
 __.transport.every('4 bars', () => __('#tape-play').trigger(), { offset: '2 bars' });
 
 // --- A loop that stays in time ------------------------------------------------
-// Anything sent to 'loop-in' can be looped. to(null) means this bus goes nowhere
+// Anything sent to 'loop-in' can be looped. detach() means this bus goes nowhere
 // by itself: its only way out is through the looper, which passes the sound on.
-__.bus('loop-in').to(null).chain().looper({ id: 'loop', length: '2 bars' }).to('main');
+__.bus('loop-in').detach().send().looper({ id: 'loop', length: '2 bars' }).to('main');
 
 __().saw({ id: 'bass', gate: 'closed' })
   .lowpass({ id: 'filter', frequency: 500, q: 6 })

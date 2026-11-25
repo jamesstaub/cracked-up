@@ -136,7 +136,7 @@ export const multiband: MacroDefinition<'multiband'> = defineMacro({
     const lowCrossover = value('lowCrossover');
     const highCrossover = value('highCrossover');
     const mix = value('mix');
-    const input = __.bus('in').chain();
+    const input = __.bus('in').send();
 
     // The compressed bands meet here.
     __().gain({ id: 'wet', gain: mix }).to('out');

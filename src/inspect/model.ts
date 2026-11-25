@@ -87,7 +87,7 @@ export interface ScopeSource {
   readonly inner: boolean;
   /** Facts for each node type that appears in the snapshot. Unknown types are drawn as plain nodes. */
   readonly types: Readonly<Record<string, TypeFacts>>;
-  /** Chains continued from a bus of an outer scope (`bus.chain()`): the bus and the node it feeds. */
+  /** Chains continued from a bus of an outer scope (`bus.send()`): the bus and the node it feeds. */
   readonly incoming: readonly { readonly bus: string; readonly node: string }[];
   /** The scopes inside macro instances, by node id. Only those that are expanded need be here. */
   readonly macros: Readonly<Record<string, ScopeSource>>;

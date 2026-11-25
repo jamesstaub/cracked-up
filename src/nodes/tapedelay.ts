@@ -159,7 +159,7 @@ export const tapedelay: MacroDefinition<'tapedelay'> = defineMacro({
     const time = value('time');
     const drive = value('drive');
     const mix = value('mix');
-    const input = __.bus('in').chain();
+    const input = __.bus('in').send();
 
     __().gain({ id: 'wet', gain: mix }).to('out');
     input.gain({ id: 'dry', gain: 1 - mix }).to('out');

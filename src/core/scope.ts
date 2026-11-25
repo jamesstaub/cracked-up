@@ -584,7 +584,7 @@ export class ScopeImpl {
         }
       }
     }
-    // What continues from a bus (a chain started with `bus.chain()`).
+    // What continues from a bus (a chain started with `bus.send()`).
     for (const bus of this.buses.values()) {
       for (const edge of bus.node.outputs) {
         if (!this.describable(edge)) continue;

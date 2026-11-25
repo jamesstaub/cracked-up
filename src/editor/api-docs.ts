@@ -453,14 +453,21 @@ export const API: Readonly<Record<ReceiverKind, readonly ApiMember[]>> = {
       name: 'to',
       signature: 'to(target)',
       description:
-        "Sets the bus's destination, where its output goes: a bus name, or null for nowhere, so that it is heard only through chains started from it with chain(). Default: 'main'.",
+        "Sets the bus's destination, where its output goes: a bus name or a bus. Default: 'main'. To send it nowhere, use detach().",
       returns: 'same',
     },
     {
-      name: 'chain',
-      signature: 'chain()',
+      name: 'detach',
+      signature: 'detach()',
       description:
-        "Starts a chain fed a copy of this bus's output, after its inserts and level. The bus is not changed: it still goes to its destination, so the chain is heard as well as the bus once it ends somewhere, as in chain().reverb().to('main'). To process everything on the bus, add an insert instead: bus('drums').compressor().",
+        "Sends the bus's output nowhere, so that it is heard only through chains started from it with send(), and not at all if there are none. to() routes it again.",
+      returns: 'same',
+    },
+    {
+      name: 'send',
+      signature: 'send()',
+      description:
+        "Starts a chain fed a copy of this bus's output, after its inserts and level, like an aux send. The bus is not changed: it still goes to its destination, so the chain is heard as well as the bus once it ends somewhere, as in send().reverb().to('main'). To process everything on the bus, add an insert instead: bus('drums').compressor().",
       returns: 'chain',
     },
     {
@@ -481,14 +488,20 @@ export const API: Readonly<Record<ReceiverKind, readonly ApiMember[]>> = {
       name: 'to',
       signature: 'to(target)',
       description:
-        "Sets the destination of the bus the inserts are on: a bus name, or null for nowhere. Default: 'main'.",
+        "Sets the destination of the bus the inserts are on: a bus name or a bus. Default: 'main'.",
       returns: 'same',
     },
     {
-      name: 'chain',
-      signature: 'chain()',
+      name: 'detach',
+      signature: 'detach()',
+      description: 'Sends the output of the bus the inserts are on nowhere, as bus.detach() does.',
+      returns: 'same',
+    },
+    {
+      name: 'send',
+      signature: 'send()',
       description:
-        "Starts a chain fed a copy of the bus's output, after its inserts and level, as bus.chain() does. The bus is not changed.",
+        "Starts a chain fed a copy of the bus's output, after its inserts and level, as bus.send() does. The bus is not changed.",
       returns: 'chain',
     },
     { name: 'bus', description: 'The bus the inserts are on.', returns: 'bus' },
@@ -1010,7 +1023,7 @@ export const DEFINITION_OPTIONS: readonly ApiOption[] = [
     name: 'build',
     type: 'function',
     description:
-      "build(__, init, macro): makes the inner graph, in a scope of this instance alone. Send to 'out' for the output; continue from __.bus('in').chain() for the input. init holds the options the node was made with that are not parameters.",
+      "build(__, init, macro): makes the inner graph, in a scope of this instance alone. Send to 'out' for the output; continue from __.bus('in').send() for the input. init holds the options the node was made with that are not parameters.",
   },
   {
     name: 'trigger',

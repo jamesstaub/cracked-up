@@ -47,6 +47,7 @@ import type {
   TransportSnapshot,
   Duration,
 } from '../api';
+import { installBusAliases } from '../core/deprecated';
 import { CrackedUpError } from '../core/errors';
 import { checkValue, paramError } from '../core/param';
 import { describeNodeType } from '../core/registry';
@@ -437,12 +438,21 @@ class RemoteBus {
   }
 
   to(target: string | RemoteBus | null): this {
+    return this.setDestination(target);
+  }
+
+  /** Sends the bus nowhere, so it is heard only through chains started with `send()`. */
+  detach(): this {
+    return this.setDestination(null);
+  }
+
+  private setDestination(target: string | RemoteBus | null): this {
     this.destination = target === null || typeof target === 'string' ? target : target.name;
     this.remote.emit({ op: 'bus', name: this.name, to: this.destination }, true);
     return this;
   }
 
-  chain(): RemoteChain {
+  send(): RemoteChain {
     return this.remote.makeChain([this], []);
   }
 
@@ -804,10 +814,20 @@ class RemoteInserts {
     return this;
   }
 
-  chain(): RemoteChain {
-    return this.bus.chain();
+  detach(): this {
+    this.bus.detach();
+    return this;
+  }
+
+  send(): RemoteChain {
+    return this.bus.send();
   }
 }
+
+// DEPRECATED ALIASES (bus.chain(), bus.to(null)): delete these two lines with deprecated.ts. They come
+// before BUS_MEMBERS so that `chain` stays a name a node type cannot replace while it is supported.
+installBusAliases(RemoteBus.prototype);
+installBusAliases(RemoteInserts.prototype);
 
 /** Names a bus has for itself, which a node type of the same name does not replace. */
 const BUS_MEMBERS = new Set([

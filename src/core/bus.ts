@@ -1,6 +1,7 @@
 import type { Bus, Param } from '../api';
 import type { ChainImpl } from './chain';
 import type { EngineImpl } from './engine';
+import { installBusAliases } from './deprecated';
 import { CrackedUpError } from './errors';
 import type { EdgeImpl, NodeImpl } from './node';
 import { disconnectEdge } from './node';
@@ -11,7 +12,7 @@ import type { Transaction } from './transaction';
 /**
  * A named mix point. Inside it the signal runs
  *
- *   sources -> entry -> insert, insert, ... -> node -> the bus's destination, and chains from `chain()`
+ *   sources -> entry -> insert, insert, ... -> node -> the bus's destination, and chains from `send()`
  *
  * `entry` is where everything sent to the bus is summed. `node` is a gain node that is not listed
  * among its scope's nodes: its gain is the bus's level, and its output is the bus's output. The
@@ -179,12 +180,12 @@ export class BusImpl {
     }
   }
 
-  /** Whether anything continues from this bus (a chain started with `chain()`). */
+  /** Whether anything continues from this bus (a chain started with `send()`). */
   get hasListeners(): boolean {
     return this.node.outputs.length > 0;
   }
 
-  chain(): ChainImpl {
+  send(): ChainImpl {
     return this.scope.engine.createChain(this.scope, [this.node], []);
   }
 
@@ -193,12 +194,17 @@ export class BusImpl {
     return this.destination?.name ?? null;
   }
 
-  /** True when the bus has been told to go nowhere (`to(null)`). */
+  /** True when the bus has been told to go nowhere (`detach()`). */
   get detached(): boolean {
     return !this.connected;
   }
 
+  /** Routes the bus to another bus. (`null`, the old way to detach it, still works: see `deprecated.ts`.) */
   to(target: string | Bus | null): this {
+    return this.setDestination(target);
+  }
+
+  private setDestination(target: string | Bus | null): this {
     let bus: BusImpl | null = null;
     if (target !== null) {
       bus = typeof target === 'string' ? this.scope.resolveBus(target) : busOf(target);
@@ -221,6 +227,11 @@ export class BusImpl {
     if (tx) tx.defer(apply);
     else apply();
     return this;
+  }
+
+  /** Sends the bus's output nowhere, so it is heard only through chains started with `send()`. */
+  detach(): this {
+    return this.setDestination(null);
   }
 
   /** Sends the bus's mix to another bus, or to the context's output when given null. */
@@ -295,7 +306,12 @@ export class BusView {
     return this;
   }
 
-  chain(): ChainImpl {
+  detach(): this {
+    this.bus.detach();
+    return this;
+  }
+
+  send(): ChainImpl {
     return this.from.engine.createChain(this.from, [this.bus.node], []);
   }
 
@@ -350,9 +366,15 @@ export class InsertChainImpl {
     return this;
   }
 
+  /** Sends the bus nowhere. */
+  detach(): this {
+    this.handle.detach();
+    return this;
+  }
+
   /** A chain fed by the bus's output, after its inserts. */
-  chain(): ChainImpl {
-    return this.handle.chain();
+  send(): ChainImpl {
+    return this.handle.send();
   }
 }
 
@@ -362,3 +384,8 @@ export function busOf(value: unknown): BusImpl | null {
   if (value instanceof BusView) return value.bus;
   return null;
 }
+
+// DEPRECATED ALIASES (bus.chain(), bus.to(null)): delete these three lines with deprecated.ts.
+installBusAliases(BusImpl.prototype);
+installBusAliases(BusView.prototype);
+installBusAliases(InsertChainImpl.prototype);

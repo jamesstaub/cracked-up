@@ -543,7 +543,7 @@ export interface MacroDefinition<K extends string = string> {
    * another instance's. Two buses exist in it from the start:
    * - `out`: send to it (`.to('out')`) and that is the macro's output.
    * - `in`: whatever is connected to the macro arrives here. Continue from it with
-   *   `scope.bus('in').chain()`.
+   *   `scope.bus('in').send()`.
    * A macro that never uses `in` has no input, and one that never sends to `out` has no output.
    */
   build(scope: ScopeApi, init: Readonly<Record<string, unknown>>, macro: MacroContext): void;

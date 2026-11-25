@@ -298,7 +298,7 @@ export type Chain = ChainBase & {
  *
  * Inside a bus the signal runs: mix of everything sent to it, then its inserts in order, then its
  * level (`gain`), then its output. The output goes to the bus's destination (`to`), and a copy of it
- * to every chain started from the bus (`chain()`).
+ * to every chain started from the bus (`send()`).
  */
 interface BusBase {
   readonly name: string;
@@ -306,15 +306,24 @@ interface BusBase {
   /** The bus's level, applied after its inserts. To add a gain node as an insert: `insert().gain()`. */
   readonly gain: Param<number>;
   /**
-   * Sets the bus's destination, where its output goes. Default: the engine's `main` bus. `null`
-   * sends it nowhere, so it is heard only through chains started from it with `chain()`, and not at
-   * all if there are none.
+   * Sets the bus's destination, where its output goes. Default: the engine's `main` bus. To send it
+   * nowhere, use `detach()`.
    */
-  to(target: string | Bus | null): this;
+  to(target: string | Bus): this;
+  /** @deprecated `to(null)` is now `detach()`. It still works and warns once. */
+  to(target: null): this;
   /**
-   * Starts a chain fed a copy of this bus's output, after its inserts and level. The bus is not
-   * changed: it still goes to its destination. For processing in series, add an insert instead.
+   * Sends the bus's output nowhere, so it is heard only through chains started from it with
+   * `send()`, and not at all if there are none. `to()` routes it again.
    */
+  detach(): this;
+  /**
+   * Starts a chain fed a copy of this bus's output, after its inserts and level, like an aux send:
+   * `bus.send().reverb().to('main')`. The bus is not changed: it still goes to its destination. For
+   * processing in series, add an insert instead.
+   */
+  send(): Chain;
+  /** @deprecated Renamed `send()`. It still works and warns once. */
   chain(): Chain;
   /**
    * The place to add inserts, with a method for every node type. `bus.compressor()` is short for
@@ -354,14 +363,20 @@ interface BusInsertsBase {
   /** The inserts this run of calls added, in order. `bus.inserts` has all of them. */
   readonly nodes: Selection;
   /** Routes the bus, as `bus.to()` does. */
-  to(target: string | Bus | null): BusInserts;
-  /** Starts a chain fed by the bus's output, as `bus.chain()` does. */
+  to(target: string | Bus): BusInserts;
+  /** @deprecated `to(null)` is now `detach()`. It still works and warns once. */
+  to(target: null): BusInserts;
+  /** Sends the bus nowhere, as `bus.detach()` does. */
+  detach(): BusInserts;
+  /** Starts a chain fed by the bus's output, as `bus.send()` does. */
+  send(): Chain;
+  /** @deprecated Renamed `send()`. It still works and warns once. */
   chain(): Chain;
 }
 
 /**
  * What adding an insert returns: the place to add the next one. It has a method for every node type
- * (here `gain` is the node type), and `to` and `chain`, which act on the bus.
+ * (here `gain` is the node type), and `to`, `detach` and `send`, which act on the bus.
  */
 export type BusInserts = BusInsertsBase & {
   readonly [K in NodeType]: (init?: InsertInit<K>) => BusInserts;

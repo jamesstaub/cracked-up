@@ -557,7 +557,11 @@ export class ScopeImpl {
     const edges: EdgeData[] = [];
     for (const node of this.nodeList) {
       const params: Record<string, ParamValue> = {};
-      for (const param of Object.values(node.params)) params[param.name] = param.value;
+      const synced: Record<string, string> = {};
+      for (const param of Object.values(node.params)) {
+        params[param.name] = param.value;
+        if (param.synced !== null) synced[param.name] = param.synced;
+      }
       const init = this.serializeInit(node);
       nodes.push({
         id: node.id,
@@ -565,6 +569,7 @@ export class ScopeImpl {
         ...(node.classes.size > 0 ? { classes: [...node.classes] } : {}),
         ...(Object.keys(node.tags).length > 0 ? { tags: node.tags } : {}),
         params,
+        ...(Object.keys(synced).length > 0 ? { synced } : {}),
         ...(Object.keys(init).length > 0 ? { init } : {}),
         ...(node.bypass ? { bypass: true } : {}),
       });
@@ -656,6 +661,7 @@ export class ScopeImpl {
             this.createNode(data.type, {
               ...data.init,
               ...data.params,
+              ...data.synced,
               id: data.id,
               class: data.classes,
               tags: data.tags,
@@ -962,7 +968,9 @@ export class ScopeImpl {
       if (update.set?.has(param.name)) continue;
       const previous = param.value;
       const target = update.values[param.name] ?? param.meta.default;
-      if (Object.is(target, previous)) continue;
+      // A note length the parameter already follows is not a change, though its seconds differ.
+      if (typeof target === 'string' && target === param.synced) continue;
+      if (Object.is(target, previous) && param.synced === null) continue;
       param.applySet(target, at);
       if (!Object.is(param.value, previous)) changed = true;
     }

@@ -87,8 +87,11 @@ export interface EnvelopeParams {
 }
 
 export interface EchoParams {
-  /** Seconds between repeats. */
-  time: number;
+  /**
+   * Seconds between repeats, or a note length such as '1/8d' that follows the tempo. `value` and
+   * `get` always give seconds; the length is `param.synced`.
+   */
+  time: number | string;
   /** 0..1: how much of each repeat is fed back to make the next. */
   feedback: number;
   /** Hz: lowpass on the fed-back sound. */
@@ -122,8 +125,8 @@ export interface MultibandParams {
 }
 
 export interface TapeDelayParams {
-  /** Seconds between repeats. A change glides. */
-  time: number;
+  /** Seconds between repeats, or a note length such as '1/8d' that follows the tempo. A change glides. */
+  time: number | string;
   /** 0..1.1: above 1 the repeats grow instead of fading. */
   feedback: number;
   /** 0..1: slow pitch drift. */
@@ -245,10 +248,10 @@ export interface NodeTypeMap {
       modulates?: string;
     }
   >;
-  delay: NodeShape<EchoParams, None, number>;
-  comb: NodeShape<EchoParams, None, number>;
+  delay: NodeShape<EchoParams, None, number | string>;
+  comb: NodeShape<EchoParams, None, number | string>;
   /** A delay and nothing else, for building feedback loops and modulated delays. */
-  delayline: NodeShape<{ time: number }, None, number>;
+  delayline: NodeShape<{ time: number | string }, None, number | string>;
   reverb: NodeShape<
     { mix: number },
     { seconds?: number; decay?: number; reverse?: boolean; impulse?: BufferSource }
@@ -322,7 +325,7 @@ export interface NodeTypeMap {
   monosynth: NodeShape<SynthParams, { shape?: SynthShape }, never, NoteTrigger>;
   polysynth: NodeShape<SynthParams, { shape?: SynthShape; voices?: number }, never, NoteTrigger>;
   multiband: NodeShape<MultibandParams>;
-  tapedelay: NodeShape<TapeDelayParams, None, number>;
+  tapedelay: NodeShape<TapeDelayParams, None, number | string>;
 }
 
 export type NodeType = keyof NodeTypeMap & string;

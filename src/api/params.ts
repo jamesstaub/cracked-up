@@ -52,6 +52,11 @@ export interface NumberParamMeta extends ParamMetaBase {
   readonly step?: number;
   readonly unit: Unit;
   readonly curve: Curve;
+  /**
+   * The parameter is a length of time that can also be given as a note length ('1/8d', '1 bar'), in
+   * the transport's duration notation. It then follows the tempo. See `Param.synced`.
+   */
+  readonly sync?: boolean;
 }
 
 export interface BooleanParamMeta extends ParamMetaBase {
@@ -74,6 +79,7 @@ export type ParamMetaInput =
       rate?: ParamRate;
       unit?: Unit;
       curve?: Curve;
+      sync?: boolean;
     })
   | (Omit<BooleanParamMeta, 'name' | 'rate' | 'kind'> & { kind?: 'boolean'; rate?: ParamRate })
   | (Omit<ChoiceParamMeta, 'name' | 'rate' | 'kind'> & { kind?: 'choice'; rate?: ParamRate });
@@ -133,6 +139,14 @@ export interface ParamChange<T extends ParamValue = ParamValue> {
   readonly param: Param<T>;
   readonly value: T;
   readonly previous: T;
+  /**
+   * The note length the parameter now follows, or null. On a change of `time` from '1/8d' to '1/4'
+   * it is '1/4'; from '1/4' to 0.3 seconds it is null while `value` is 0.3. `value` is always the
+   * seconds the parameter holds.
+   */
+  readonly synced?: string | null;
+  /** True when the change is only the tempo or time signature moving a synced value, not a set. */
+  readonly fromTempo?: boolean;
   /** Audio time at which the change takes effect. */
   readonly at: number;
 }
@@ -148,7 +162,20 @@ export interface Param<T extends ParamValue = ParamValue> {
    */
   readonly value: T;
 
-  /** Sets the base value: at once, or with `glide` over a short time from wherever it is. */
+  /**
+   * For a parameter whose metadata has `sync` (the `time` of delay, comb, delayline and tapedelay):
+   * the note length it follows, such as '1/8d', or null when it holds a plain number. While it is
+   * set, `value` is the seconds that length lasts at the transport's tempo now, and it is worked
+   * out again when the tempo or the time signature changes. Setting a number clears it. Always
+   * null for a parameter without `sync`.
+   */
+  readonly synced: string | null;
+
+  /**
+   * Sets the base value: at once, or with `glide` over a short time from wherever it is. A
+   * parameter with `sync` also takes a note length ('1/4', '1/8d', '1/8t', '1 bar'; the transport's
+   * duration notation) and then follows the tempo.
+   */
   set(value: T, options?: SetOptions): this;
 
   /** Base value as 0..1 through the parameter's curve, for controls. Number parameters only. */

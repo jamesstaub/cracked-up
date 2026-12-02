@@ -552,7 +552,16 @@ export const API: Readonly<Record<ReceiverKind, readonly ApiMember[]>> = {
       name: 'value',
       description: 'The base value. It does not include offsets, ramps in flight or modulation.',
     },
-    { name: 'meta', description: "The parameter's metadata: range, unit, curve, description." },
+    {
+      name: 'synced',
+      description:
+        "For the time of a delay, comb, delayline or tapedelay: the note length it follows ('1/8d'), or null for a plain number. While set, `value` is the seconds that length lasts at the tempo now. Set a note length with `set('1/8d')`; setting a number clears it.",
+    },
+    {
+      name: 'meta',
+      description:
+        "The parameter's metadata: range, unit, curve, description, and `sync` when the parameter takes note lengths.",
+    },
     {
       name: 'normalized',
       description:

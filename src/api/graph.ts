@@ -396,6 +396,11 @@ export interface NodeData {
   tags?: Tags;
   /** Base values. Parameters left out take the type's defaults. */
   params?: Readonly<Record<string, ParamValue>>;
+  /**
+   * Parameters that follow the tempo, by name, with the note length each follows ('1/8d'). Their
+   * entry in `params` is still the seconds it lasts now. Absent when none do.
+   */
+  synced?: Readonly<Record<string, string>>;
   /** Creation-only options. Buffers appear as keys into the engine's buffer store. */
   init?: Readonly<Record<string, Json>>;
   bypass?: boolean;

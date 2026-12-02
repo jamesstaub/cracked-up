@@ -21,6 +21,7 @@ import type {
   NodeTypeInfo,
   OffsetOptions,
   ParamChange,
+  NumberParamMeta,
   ParamMeta,
   ParamValue,
   Pattern,
@@ -105,13 +106,47 @@ class RemoteParam {
     return this.node.values[this.name] ?? this.meta.default;
   }
 
-  /** Changes the mirrored value and tells listeners. Sends nothing. */
-  assign(value: ParamValue, at: number): void {
+  /** The note length a synced parameter follows, or null (see `Param.synced`). */
+  get synced(): string | null {
+    return this.node.synced[this.name] ?? null;
+  }
+
+  /**
+   * Changes the mirrored value and tells listeners. Sends nothing. A note length ('1/8d') on a
+   * parameter with `sync` is kept as `synced`, and the value is the seconds it lasts at the tempo
+   * the host last reported; `synced` given as null or a number is a plain number.
+   */
+  assign(value: ParamValue | string, at: number, synced?: string | null): void {
     const previous = this.value;
-    this.node.values[this.name] = value;
-    if (value === previous) return;
-    const change = { param: this, value, previous, at } as unknown as ParamChange;
+    const previousSynced = this.synced;
+    const length = typeof value === 'string' && this.isSynced() ? value : (synced ?? null);
+    const seconds = typeof value === 'string' && this.isSynced() ? this.secondsOf(value) : value;
+    if (length === null) delete this.node.synced[this.name];
+    else this.node.synced[this.name] = length;
+    this.node.values[this.name] = seconds;
+    if (seconds === previous && length === previousSynced) return;
+    const change = {
+      param: this,
+      value: seconds,
+      previous,
+      at,
+      ...(this.isSynced() ? { synced: length } : {}),
+    } as unknown as ParamChange;
     for (const listener of [...this.listeners]) listener(change);
+  }
+
+  private isSynced(): boolean {
+    return this.meta.kind === 'number' && this.meta.sync === true;
+  }
+
+  /** Seconds a note length lasts at the tempo the host last reported, at most the parameter's maximum. */
+  secondsOf(length: string): number {
+    const state = this.node.remote.transportState;
+    const seconds = beatsToSeconds(
+      durationToBeats(length as Duration, state.timeSignature),
+      state.bpm,
+    );
+    return Math.min(seconds, (this.meta as NumberParamMeta).max);
   }
 
   /** Throws what the host would say to this value, so a bad one never leaves the sandbox. */
@@ -282,10 +317,20 @@ class RemoteNode implements Selectable {
     readonly values: Record<string, ParamValue>,
     public init: Readonly<Record<string, Json>>,
     public bypassed: boolean,
+    /** The note length each synced parameter follows. Its entry in `values` is the seconds it lasts. */
+    readonly synced: Record<string, string> = {},
   ) {
     const params: Record<string, RemoteParam> = {};
     for (const meta of info.params) params[meta.name] = new RemoteParam(this, meta);
     this.params = params;
+    // A note length given at creation becomes seconds in the mirror, as on the host.
+    for (const meta of info.params) {
+      const value = values[meta.name];
+      if (typeof value === 'string' && meta.kind === 'number') {
+        synced[meta.name] = value;
+        values[meta.name] = params[meta.name]!.secondsOf(value);
+      }
+    }
   }
 
   get type(): string {
@@ -404,6 +449,7 @@ class RemoteNode implements Selectable {
       ...(Object.keys(this.tags).length > 0 ? { tags: this.tags } : {}),
       // Every value, defaults included, as the host's own description has them.
       params: Object.fromEntries(Object.values(this.params).map((p) => [p.name, p.value])),
+      ...(Object.keys(this.synced).length > 0 ? { synced: { ...this.synced } } : {}),
       ...(Object.keys(this.init).length > 0 ? { init: this.init } : {}),
       ...(this.bypassed ? { bypass: true } : {}),
     };
@@ -926,7 +972,7 @@ class RemoteImpl {
   private inserts = new Map<string, string[]>();
   private autoIds = new Map<string, number>();
   private sequences = new Map<string, RemoteSequence>();
-  private transportState: TransportSnapshot;
+  transportState: TransportSnapshot;
   private scopeName: string;
 
   /** The time of the sequence event whose callback is running, or null outside one. */
@@ -1089,6 +1135,7 @@ class RemoteImpl {
           { ...data.params },
           data.init ?? {},
           data.bypass ?? false,
+          { ...data.synced },
         ),
       );
     }
@@ -1828,7 +1875,10 @@ class RemoteImpl {
       }
       case 'params':
         for (const change of message.changes) {
-          this.nodes.get(change.node)?.findParam(change.param)?.assign(change.value, 0);
+          this.nodes
+            .get(change.node)
+            ?.findParam(change.param)
+            ?.assign(change.value, 0, change.synced ?? null);
         }
         return;
       case 'snapshot':

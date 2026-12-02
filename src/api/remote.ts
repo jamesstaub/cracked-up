@@ -119,7 +119,16 @@ export type HostMessage =
   | { type: 'event'; event: SequenceEventData; steps: readonly number[] }
   | { type: 'transport'; transport: TransportSnapshot }
   /** Base values that changed on the host (a slider, MIDI learn, another collaborator). */
-  | { type: 'params'; changes: readonly { node: string; param: string; value: ParamValue }[] }
+  | {
+      type: 'params';
+      /** `synced` is the note length a tempo-following parameter now follows, null for a number. */
+      changes: readonly {
+        node: string;
+        param: string;
+        value: ParamValue;
+        synced?: string | null;
+      }[];
+    }
   /** The scope's graph changed on the host. */
   | { type: 'snapshot'; snapshot: ScopeSnapshot }
   /** Something the remote sent could not be applied. */

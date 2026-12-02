@@ -20,6 +20,7 @@ function echo<K extends string>(type: K, spec: EchoSpec): NodeDefinition<K> {
       max: spec.timeMax,
       unit: 'seconds',
       curve: 'exp',
+      sync: true,
       description: spec.time.description,
     },
     feedback: {
@@ -94,7 +95,12 @@ function echo<K extends string>(type: K, spec: EchoSpec): NodeDefinition<K> {
 export const delay = echo('delay', {
   description:
     'An echo: the sound repeats after a set time, and each repeat is quieter (and, with the cutoff turned down, duller) than the last.',
-  time: { default: 0.25, min: 0.001, description: 'Time between echoes, in seconds.' },
+  time: {
+    default: 0.25,
+    min: 0.001,
+    description:
+      "Time between echoes, in seconds, or a note length such as '1/8d' that follows the tempo (at most 2 seconds; a longer one is held there).",
+  },
   timeMax: 2,
   feedback: { default: 0.4, max: 0.95 },
   cutoff: 20000,
@@ -108,7 +114,7 @@ export const comb = echo('comb', {
     default: 0.027,
     min: 0.0005,
     description:
-      'Time between repeats, in seconds. The ring is at 1 divided by this many Hz. Browsers cannot loop a delay shorter than about 0.003 seconds, so shorter settings behave as 0.003.',
+      'Time between repeats, in seconds, or a note length that follows the tempo. The ring is at 1 divided by this many Hz. Browsers cannot loop a delay shorter than about 0.003 seconds, so shorter settings behave as 0.003.',
   },
   timeMax: 0.1,
   feedback: { default: 0.84, max: 0.98 },
@@ -128,8 +134,9 @@ export const delayline = defineNode({
       max: 5,
       unit: 'seconds',
       curve: 'exp',
+      sync: true,
       description:
-        'How late the sound comes out, in seconds. While the time is moving, the pitch of the sound inside bends: down as it lengthens, up as it shortens.',
+        "How late the sound comes out, in seconds, or a note length such as '1/8d' that follows the tempo. While the time is moving, the pitch of the sound inside bends: down as it lengthens, up as it shortens.",
     },
   },
   shorthand: 'time',

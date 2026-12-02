@@ -1,10 +1,12 @@
 import type {
   At,
+  Duration,
   Modulation,
   Node,
   OffsetOptions,
   Param,
   ParamChange,
+  NumberParamMeta,
   ParamHandler,
   ParamMeta,
   ParamValue,
@@ -13,10 +15,14 @@ import type {
   Unsubscribe,
 } from '../api';
 import { fromNormalized, toNormalized } from '../util/curves';
+import { durationToBeats } from '../util/duration';
 import { Automation } from './automation';
 import { CrackedUpError, Emitter } from './errors';
 import { Timeline } from './timeline';
 import type { NodeImpl } from './node';
+
+/** Seconds a synced parameter takes to move to the time a tempo change gives it. */
+const RETIME_GLIDE = 0.05;
 
 type ParamEvents = {
   change: (change: ParamChange) => void;
@@ -54,6 +60,11 @@ export class ParamImpl {
   /** Offsets on an AudioParam are a separate constant signal added to it, so they never disturb the base. */
   private offsetSource: ConstantSourceNode | null = null;
   private mods: Modulation[] = [];
+  /** The note length a synced parameter follows, or null (see `Param.synced`). */
+  private syncedTo: string | null = null;
+  private stopFollowing: (() => void) | null = null;
+  private retiming = false;
+  private clampWarned = false;
   private events = new Emitter<ParamEvents>();
 
   constructor(node: NodeImpl, meta: ParamMeta, initial: ParamValue | undefined) {
@@ -62,6 +73,60 @@ export class ParamImpl {
     this.meta = meta;
     this.base = initial === undefined ? meta.default : this.coerce(initial);
     this.baseLine = new Timeline<ParamValue>(this.base);
+    if (typeof initial === 'string') this.follow(initial);
+  }
+
+  /** The note length this parameter follows, or null. */
+  get synced(): string | null {
+    return this.syncedTo;
+  }
+
+  /** Follows (or stops following) the tempo, as `syncedTo` says. */
+  private follow(synced: string | null): void {
+    this.syncedTo = synced;
+    if (synced === null) {
+      this.stopFollowing?.();
+      this.stopFollowing = null;
+    } else if (!this.stopFollowing) {
+      this.stopFollowing = this.node.engine.transportImpl.onRetime(() => this.retime());
+    }
+  }
+
+  /** The tempo or time signature moved: work the note length out again, with a short glide. */
+  private retime(): void {
+    const length = this.syncedTo;
+    if (length === null || this.node.disposed) return;
+    this.retiming = true;
+    try {
+      this.applySet(length, this.node.engine.resolveAt(undefined), RETIME_GLIDE);
+    } catch (error) {
+      console.error(`cracked-up: ${this.name} on ${this.node.type} "${this.node.id}"`, error);
+    } finally {
+      this.retiming = false;
+    }
+  }
+
+  /** Seconds a note length lasts now, at most the parameter's maximum (warning once if it was more). */
+  private lengthToSeconds(length: string): number {
+    const meta = this.meta as NumberParamMeta;
+    let seconds: number;
+    try {
+      seconds = this.node.engine.transportImpl.seconds(length as Duration);
+    } catch {
+      throw this.error(
+        `needs a number of seconds or a note length such as '1/8d', got ${JSON.stringify(length)}`,
+      );
+    }
+    if (seconds > meta.max) {
+      if (!this.clampWarned) {
+        this.clampWarned = true;
+        console.warn(
+          `cracked-up: ${length} is ${seconds.toFixed(3)} seconds at this tempo, more than ${this.name} on ${this.node.type} "${this.node.id}" can hold; it is held at ${meta.max} seconds.`,
+        );
+      }
+      return meta.max;
+    }
+    return seconds;
   }
 
   /** Attaches the parameter to what the node's build returned, and applies the starting value. */
@@ -125,8 +190,11 @@ export class ParamImpl {
     if (this.later(at, check, () => this.applySet(value, at, glide))) return;
     const next = this.coerce(value);
     this.checkGlide(glide);
-    if (glide !== undefined && glide > 0 && this.applyGlide(next, at, glide)) return;
+    const previousSynced = this.syncedTo;
+    const nextSynced = typeof value === 'string' ? value : null;
+    if (glide !== undefined && glide > 0 && this.applyGlide(next, at, glide, nextSynced)) return;
     const previous = this.base;
+    this.follow(nextSynced);
     this.base = next;
     this.baseLine.prune(this.node.engine.now());
     this.baseLine.set(at, next);
@@ -137,7 +205,7 @@ export class ParamImpl {
     } else if (this.target && !isAudioParam(this.target)) {
       this.target(this.effectiveAt(at), at);
     }
-    if (next !== previous) {
+    if (next !== previous || nextSynced !== previousSynced) {
       this.emitChange({ param: this.asPublic(), value: next, previous, at });
     }
   }
@@ -147,7 +215,12 @@ export class ParamImpl {
    * replacing whatever was scheduled from then on. Returns false for a parameter that can only be
    * set at once: one that is not a number, or not audio-rate.
    */
-  private applyGlide(value: ParamValue, at: number, glide: number): boolean {
+  private applyGlide(
+    value: ParamValue,
+    at: number,
+    glide: number,
+    synced: string | null = null,
+  ): boolean {
     if (this.meta.kind !== 'number') return false;
     const to = value as number;
     const end = at + glide;
@@ -167,11 +240,13 @@ export class ParamImpl {
       return false;
     }
     const previous = this.base;
+    const previousSynced = this.syncedTo;
+    this.follow(synced);
     this.base = to;
     this.baseLine.prune(this.node.engine.now());
     this.baseLine.truncateAfter(at);
     this.baseLine.set(end, to);
-    if (to !== previous) {
+    if (to !== previous || synced !== previousSynced) {
       this.emitChange({ param: this.asPublic(), value: to, previous, at: end });
     }
     return true;
@@ -183,7 +258,11 @@ export class ParamImpl {
   }
 
   /** Tells this parameter's listeners and the scope's `param:changed` listeners. */
-  private emitChange(change: ParamChange): void {
+  private emitChange(given: ParamChange): void {
+    const change: ParamChange =
+      this.meta.kind === 'number' && this.meta.sync === true
+        ? { ...given, synced: this.syncedTo, ...(this.retiming ? { fromTempo: true } : {}) }
+        : given;
     this.events.emit('change', change);
     this.node.scope.paramChanged(change);
   }
@@ -215,6 +294,8 @@ export class ParamImpl {
     const check = (): void => this.checkRamp(target, options);
     if (this.later(at, check, () => this.applyRamp(target, at, options))) return;
     check();
+    // A ramp to a number is a decision about seconds: the parameter stops following the tempo.
+    this.follow(null);
     if (this.meta.kind === 'number' && !this.automation && this.links) {
       // A macro's exposed parameter: ramp each inner parameter it drives.
       const to = this.coerce(target) as number;
@@ -369,6 +450,7 @@ export class ParamImpl {
   }
 
   dispose(): void {
+    this.follow(null);
     if (this.offsetSource) {
       try {
         this.offsetSource.stop();
@@ -447,6 +529,9 @@ export class ParamImpl {
 
   /** Checks a value against the parameter's kind. */
   private coerce(value: ParamValue): ParamValue {
+    if (typeof value === 'string' && this.meta.kind === 'number' && this.meta.sync === true) {
+      return this.lengthToSeconds(value);
+    }
     return checkValue(this.meta, value, this.node);
   }
 
@@ -488,6 +573,18 @@ export function checkValue(
   node: { readonly type: string; readonly id: string },
 ): ParamValue {
   if (meta.kind === 'number') {
+    if (typeof value === 'string' && meta.sync === true) {
+      try {
+        durationToBeats(value as Duration);
+      } catch {
+        throw paramError(
+          meta,
+          node,
+          `needs a number of seconds or a note length such as '1/8d', got ${JSON.stringify(value)}`,
+        );
+      }
+      return value;
+    }
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       throw paramError(meta, node, `needs a finite number, got ${JSON.stringify(value)}`);
     }

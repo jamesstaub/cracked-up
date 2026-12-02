@@ -105,6 +105,7 @@ export function linkRemote(scope: Scope, options: LinkOptions): Link {
         node: change.param.node.id,
         param: change.param.name,
         value: change.value,
+        ...(change.synced === undefined ? {} : { synced: change.synced }),
       });
       queueFlush();
     }),

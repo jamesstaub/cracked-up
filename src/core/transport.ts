@@ -497,6 +497,8 @@ export class TransportImpl {
 
   private ticker = new Ticker();
   private events = new Emitter<Omit<TransportEvents, 'step'>>();
+  /** What a time the tempo or the time signature decides must be worked out again after. */
+  private retimes = new Emitter<{ retime: () => void }>();
   /**
    * The transport's `step` listeners with the owner of the view each was added through, in the
    * order added, or null when there are none. Replaced, never changed in place, like a sequence's.
@@ -536,6 +538,15 @@ export class TransportImpl {
       this.pushSegment(this.processed, this.timeAt(this.processed));
     }
     this.events.emit('tempo', value);
+    this.retimes.emit('retime');
+  }
+
+  /**
+   * Calls back when the tempo or the time signature changes, so something whose length is a note
+   * length (a synced delay time) can work it out again. Not part of the public transport.
+   */
+  onRetime(listener: () => void): Unsubscribe {
+    return this.retimes.on('retime', listener);
   }
 
   get swing(): number {
@@ -558,6 +569,7 @@ export class TransportImpl {
       throw new RangeError('A time signature needs two numbers above 0.');
     this.signature = [value[0], value[1]];
     this.relayout();
+    this.retimes.emit('retime');
   }
 
   get stepLength(): Duration {
@@ -1102,6 +1114,7 @@ export class TransportImpl {
         this.tempo = tempo;
         // Listeners were told of the tempo the failed rebuild set.
         this.events.emit('tempo', tempo);
+        this.retimes.emit('retime');
       }
     };
   }

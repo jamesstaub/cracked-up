@@ -186,6 +186,20 @@ Per-step melodies and slices:
   default, plays the region). Set on each step it plays a loop's slices in a new order. A trigger's
   own `slice` option (counting from 0) still wins.
 
+Delay time that follows the tempo:
+
+- **`time` of `delay`, `comb`, `delayline` and `tapedelay` takes a note length** in the transport's
+  duration notation (`'1/4'`, `'1/8d'`, `'1/8t'`, `'1 bar'`) as well as seconds, in options, `set()`
+  and the shorthand: `__().delay({ time: '1/8d' })`. The time is worked out again when the
+  transport's tempo or time signature changes, gliding there over 50 ms. A number sets seconds and
+  stops it following, as before. It is held at the node's maximum, with one console warning, if
+  longer. It works in a sandbox (the string crosses the remote) and in an offline render, and the
+  listener goes with the node.
+- A parameter whose metadata has `sync: true` accepts note lengths (any node type can declare it).
+  **`param.synced`** is the note length it follows or `null`; `value` stays the seconds. `'change'`
+  events carry `synced` and `fromTempo`; `describe()` lists `synced` per node and `apply()` keeps it;
+  `'params'` messages to a sandbox carry `synced`.
+
 Tuning helpers:
 
 - **`noteToPitch(name)`**, **`noteToFreq(name)`**, **`semitonesToSpeed(n)`**, **`speedToSemitones(ratio)`**

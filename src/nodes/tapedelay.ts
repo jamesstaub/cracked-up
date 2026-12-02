@@ -69,7 +69,7 @@ export const tapedelay: MacroDefinition<'tapedelay'> = defineMacro({
   type: 'tapedelay',
   category: 'delay',
   description:
-    'An echo in the style of a tape machine. Each repeat comes back a little darker, thinner and softer-edged than the last, and its pitch drifts slightly, the way a worn tape does. Turn feedback up past 1 and the repeats build on themselves into a howl that the tape holds back from getting out of hand. Changing the time while sound is going round bends the pitch of the repeats, like a tape speeding up or slowing down. call("freeze") catches the repeats going round at that moment and loops them unchanged until call("unfreeze"); while it holds them, new sound gets no repeats. For a time that fits the tempo, give it one from the transport: tapedelay(__.transport.seconds(\'1/8d\')).',
+    'An echo in the style of a tape machine. Each repeat comes back a little darker, thinner and softer-edged than the last, and its pitch drifts slightly, the way a worn tape does. Turn feedback up past 1 and the repeats build on themselves into a howl that the tape holds back from getting out of hand. Changing the time while sound is going round bends the pitch of the repeats, like a tape speeding up or slowing down. call("freeze") catches the repeats going round at that moment and loops them unchanged until call("unfreeze"); while it holds them, new sound gets no repeats. For a time that fits the tempo, give it a note length: tapedelay(\'1/8d\'). It then follows the tempo when that changes.',
   params: {
     time: {
       default: 0.3,
@@ -77,8 +77,9 @@ export const tapedelay: MacroDefinition<'tapedelay'> = defineMacro({
       max: 2,
       unit: 'seconds',
       curve: 'exp',
+      sync: true,
       description:
-        'Time between repeats, in seconds. A change glides there over about a fifth of a second, and the repeats swoop in pitch while it does.',
+        "Time between repeats, in seconds, or a note length such as '1/8d' that follows the tempo. A change glides there over about a fifth of a second, and the repeats swoop in pitch while it does.",
       drives: [{ select: '#timeTarget', param: 'gain' }],
     },
     feedback: {

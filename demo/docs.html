@@ -884,6 +884,38 @@ mouseMovement(({ x, y }) =&gt; {
   __('#level').set({ gain: 0.3 * (1 - y) }, { glide: 0.02 });
   __('#filter').frequency(200 + x * 4000, { glide: 0.05 });
 });</code></pre>
+        <h3 id="synced-time">Delay times that follow the tempo</h3>
+        <p>
+          The <code>time</code> of <code>delay</code>, <code>comb</code>, <code>delayline</code> and
+          <code>tapedelay</code> is in seconds, but it also takes a note length in the transport's
+          duration notation: <code>'1/4'</code>, <code>'1/8d'</code> (dotted),
+          <code>'1/8t'</code> (triplet), <code>'1 bar'</code>. Unlike
+          <code>__.transport.seconds('1/8d')</code>, which is a number worked out at the tempo the
+          script ran at, a note length keeps following: when the transport's <code>bpm</code> (or
+          its time signature) changes, the time is worked out again and glides there over 50
+          milliseconds, so nothing clicks. On a <code>tapedelay</code> the repeats swoop in pitch
+          while it moves, as they do for any change of time.
+        </p>
+        <pre
+          data-static
+        ><code>__().sampler({ buffer: 'break' }).delay({ time: '1/8d', feedback: 0.5 }).to('main');
+__('delay').set({ time: '1/4' });    // another length; still follows the tempo
+__('delay').set({ time: 0.3 });      // a number of seconds: no longer follows it
+__.transport.bpm = 90;               // a synced time is worked out again</code></pre>
+        <p>
+          Reading <code>param.value</code> (or <code>describe()</code>'s <code>params</code>) always
+          gives the seconds the time is now. <code>param.synced</code> is the note length it
+          follows, or <code>null</code> for a plain number, and <code>describe()</code> lists these
+          as <code>synced</code> on the node so that <code>apply()</code> and a snapshot keep them.
+          A <code>'change'</code> event carries <code>synced</code> too, and
+          <code>fromTempo: true</code> when only the tempo moved it. A length longer than the node
+          can hold (2 seconds for <code>delay</code> and <code>tapedelay</code>, 0.1 for
+          <code>comb</code>, 5 for <code>delayline</code>) is held at the maximum, with one warning
+          in the console. A note length that is not one the transport knows is refused, as a number
+          that is not a number would be. A <code>ramp</code> to a number, like <code>set</code> with
+          one, stops it following. A time signature change is followed too, which matters for
+          <code>'1 bar'</code>.
+        </p>
         <p>
           About 20 milliseconds is enough to remove the crackle and too short to feel as lag. The
           parameter's <code>value</code> is the target straight away, and <code>change</code> fires
@@ -1345,7 +1377,7 @@ __().sampler({ id: 'break', buffer: 'break' }).to('drums');
 // A second player of the same break, heard only as echoes: a "delay throw".
 __().sampler({ id: 'throw', buffer: 'break' })
   .highpass(600)
-  .delay({ time: __.transport.seconds('1/8d'), feedback: 0.6, mix: 1 })
+  .delay({ time: '1/8d', feedback: 0.6, mix: 1 })
   .gain(0.5)
   .to('main');
 

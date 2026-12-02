@@ -25,6 +25,11 @@ import {
   scale,
   scales,
   secToMs,
+  noteToPitch,
+  noteToFreq,
+  semitonesToSpeed,
+  speedToSemitones,
+  speedBetween,
 } from './music';
 
 describe('pitch and frequency', () => {
@@ -164,5 +169,64 @@ describe('randomScale and randomArpeggio', () => {
   it('throw on unknown names', () => {
     expect(() => randomScale('nope' as never)).toThrow(RangeError);
     expect(() => randomArpeggio('nope' as never)).toThrow(RangeError);
+  });
+});
+
+describe('semitones and speed', () => {
+  it('converts both ways', () => {
+    expect(semitonesToSpeed(0)).toBe(1);
+    expect(semitonesToSpeed(12)).toBe(2);
+    expect(semitonesToSpeed(-12)).toBe(0.5);
+    expect(semitonesToSpeed(7)).toBeCloseTo(1.4983, 4);
+    expect(speedToSemitones(2)).toBe(12);
+    expect(speedToSemitones(semitonesToSpeed(3.5))).toBeCloseTo(3.5, 10);
+  });
+});
+
+describe('note names', () => {
+  it('uses C4 = 60 and A4 = 69', () => {
+    expect(noteToPitch('c4')).toBe(60);
+    expect(noteToPitch('A4')).toBe(69);
+    expect(noteToPitch('c-1')).toBe(0);
+    expect(noteToPitch('c-2')).toBe(-12);
+    expect(noteToPitch('g9')).toBe(127);
+  });
+  it('defaults the octave to 4', () => {
+    expect(noteToPitch('c')).toBe(60);
+    expect(noteToPitch('f#')).toBe(66);
+  });
+  it('reads sharps (# and s) and flats', () => {
+    expect(noteToPitch('c#4')).toBe(61);
+    expect(noteToPitch('Cs4')).toBe(61);
+    expect(noteToPitch('db4')).toBe(61);
+    expect(noteToPitch('e#4')).toBe(65);
+    expect(noteToPitch('cb4')).toBe(59);
+  });
+  it('tells the note B from a flat sign', () => {
+    expect(noteToPitch('b3')).toBe(59);
+    expect(noteToPitch('b')).toBe(71);
+    expect(noteToPitch('bb3')).toBe(58);
+    expect(noteToPitch('Bb')).toBe(70);
+    expect(noteToPitch('bbb')).toBeNaN();
+    expect(noteToPitch('b#3')).toBe(60);
+  });
+  it('gives NaN for garbage', () => {
+    for (const bad of ['', 'h4', 'c##4', 'c 4', 'c4x', '4', 'cc', 'c--1', 'c4.5']) {
+      expect(noteToPitch(bad)).toBeNaN();
+    }
+    expect(noteToPitch(60 as unknown as string)).toBeNaN();
+    expect(noteToPitch(undefined as unknown as string)).toBeNaN();
+    expect(noteToFreq('nope')).toBeNaN();
+  });
+  it('gives frequencies', () => {
+    expect(noteToFreq('a4')).toBe(440);
+    expect(noteToFreq('c4')).toBeCloseTo(261.6256, 3);
+    expect(noteToFreq('c#4')).toBe(pitchToFreq(61));
+  });
+  it('speedBetween retunes between notes or numbers', () => {
+    expect(speedBetween('c3', 'c4')).toBe(2);
+    expect(speedBetween('c3', 'e3')).toBe(semitonesToSpeed(4));
+    expect(speedBetween(60, 'c3')).toBe(0.5);
+    expect(speedBetween('x', 'c3')).toBeNaN();
   });
 });

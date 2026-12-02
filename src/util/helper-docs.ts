@@ -289,6 +289,49 @@ export const HELPER_GROUPS: readonly HelperGroup[] = [
         fn: util.freqToPitch,
       },
       {
+        name: 'noteToPitch',
+        signature: 'noteToPitch(name)',
+        description:
+          "A note name as a MIDI note number: a letter a to g, then # (or s) for sharp or b for flat, then an octave (default 4, may be negative). C4 is middle C = 60. The letter comes first, so 'b3' is B and 'bb3' is B flat. Bad names give NaN.",
+        example: "noteToPitch('bb3')",
+        result: '58',
+        fn: util.noteToPitch,
+      },
+      {
+        name: 'noteToFreq',
+        signature: 'noteToFreq(name)',
+        description: 'A note name as a frequency in Hz, as noteToPitch then pitchToFreq.',
+        example: "noteToFreq('a4')",
+        result: '440',
+        fn: util.noteToFreq,
+      },
+      {
+        name: 'semitonesToSpeed',
+        signature: 'semitonesToSpeed(semitones)',
+        description:
+          "A number of semitones as a playback-rate ratio, 2 ** (n / 12), for a sampler's speed. 12 gives 2, -12 gives 0.5.",
+        example: 'semitonesToSpeed(12)',
+        result: '2',
+        fn: util.semitonesToSpeed,
+      },
+      {
+        name: 'speedToSemitones',
+        signature: 'speedToSemitones(ratio)',
+        description: 'A playback-rate ratio as semitones, the inverse of semitonesToSpeed.',
+        example: 'speedToSemitones(0.5)',
+        result: '-12',
+        fn: util.speedToSemitones,
+      },
+      {
+        name: 'speedBetween',
+        signature: 'speedBetween(from, to)',
+        description:
+          "The playback-rate ratio that retunes a sample recorded at one note to another. Each is a note name or a MIDI number. It reads better than semitonesToSpeed(noteToPitch('e3') - noteToPitch('c3')).",
+        example: "speedBetween('c3', 'c4')",
+        result: '2',
+        fn: util.speedBetween,
+      },
+      {
         name: 'scales',
         signature: 'scales(name)',
         description:

@@ -17,6 +17,72 @@ export const pitch2freq = pitchToFreq;
 /** The Cracked name for `freqToPitch`. Unlike Cracked's, it does not round the result down. */
 export const freq2pitch = freqToPitch;
 
+/**
+ * A playback-rate ratio for a number of semitones: `2 ** (n / 12)`. It is what a sampler's `speed`
+ * takes to play a sample `n` semitones higher (negative `n` is lower): 12 gives 2, -12 gives 0.5.
+ * Fractional semitones work.
+ */
+export function semitonesToSpeed(semitones: number): number {
+  return Math.pow(2, semitones / 12);
+}
+
+/** The inverse of `semitonesToSpeed`: a playback-rate ratio as semitones, fractional. 2 gives 12. */
+export function speedToSemitones(ratio: number): number {
+  return 12 * Math.log2(ratio);
+}
+
+const NOTE_LETTERS: Readonly<Record<string, number>> = {
+  c: 0,
+  d: 2,
+  e: 4,
+  f: 5,
+  g: 7,
+  a: 9,
+  b: 11,
+};
+
+const NOTE_NAME = /^([a-g])([#s\u266f]|b|\u266d)?(-?\d+)?$/i;
+
+/**
+ * A note name as a MIDI note number. The first letter a to g (any case) is the note; an optional
+ * `#` (or `s`) after it is a sharp and `b` a flat; an optional whole number is the octave, which
+ * may be negative. The octave defaults to 4 when left out. Octave numbering is the common one where
+ * C4 is middle C = 60 (so A4 = 69, and C-1 = 0).
+ *
+ * The letter is always read first, so `'b3'` is the note B in octave 3 and `'bb3'` is B flat 3
+ * (`noteToPitch('bb3')` is 58). Names are matched whole, with no
+ * spaces. Bad input (not a string, an unknown letter, anything extra) gives NaN rather than
+ * throwing, as `pitchToFreq` does for a bad number, so a typo in a live-edited note makes a silent
+ * note, not an error mid-pattern.
+ */
+export function noteToPitch(name: string): number {
+  if (typeof name !== 'string') return NaN;
+  const match = NOTE_NAME.exec(name.trim());
+  if (!match) return NaN;
+  const letter = NOTE_LETTERS[match[1]!.toLowerCase()]!;
+  const accidental = match[2]?.toLowerCase();
+  const shift =
+    accidental === undefined ? 0 : accidental === 'b' || accidental === '\u266d' ? -1 : 1;
+  const octave = match[3] === undefined ? 4 : Number(match[3]);
+  return 12 * (octave + 1) + letter + shift;
+}
+
+/** A note name as a frequency in Hz: `pitchToFreq(noteToPitch(name))`. `noteToFreq('a4')` is 440. */
+export function noteToFreq(name: string): number {
+  return pitchToFreq(noteToPitch(name));
+}
+
+/**
+ * The playback-rate ratio that moves a sample from one note to another, for a sampler's `speed`.
+ * Each end is a note name (as in `noteToPitch`) or a MIDI note number.
+ * `speedBetween('c3', 'e3')` is `semitonesToSpeed(noteToPitch('e3') - noteToPitch('c3'))`.
+ */
+export function speedBetween(from: string | number, to: string | number): number {
+  const a = typeof from === 'number' ? from : noteToPitch(from);
+  const b = typeof to === 'number' ? to : noteToPitch(to);
+  return semitonesToSpeed(b - a);
+}
+
 /** Keeps a number inside a range: below `min` gives `min`, above `max` gives `max`. */
 export function clamp(value: number, min: number, max: number): number {
   const lo = Math.min(min, max);

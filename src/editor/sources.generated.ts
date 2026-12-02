@@ -858,12 +858,67 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   ],
   "native": []
  },
+ "noteToPitch": {
+  "parts": [
+   {
+    "file": "src/util/music.ts",
+    "line": 46,
+    "endLine": 68,
+    "code": "/**\n * A note name as a MIDI note number. The first letter a to g (any case) is the note; an optional\n * `#` (or `s`) after it is a sharp and `b` a flat; an optional whole number is the octave, which\n * may be negative. The octave defaults to 4 when left out. Octave numbering is the common one where\n * C4 is middle C = 60 (so A4 = 69, and C-1 = 0).\n *\n * The letter is always read first, so `'b3'` is the note B in octave 3 and `'bb3'` is B flat 3\n * (`noteToPitch('bb3')` is 58). Names are matched whole, with no\n * spaces. Bad input (not a string, an unknown letter, anything extra) gives NaN rather than\n * throwing, as `pitchToFreq` does for a bad number, so a typo in a live-edited note makes a silent\n * note, not an error mid-pattern.\n */\nexport function noteToPitch(name: string): number {\n  if (typeof name !== 'string') return NaN;\n  const match = NOTE_NAME.exec(name.trim());\n  if (!match) return NaN;\n  const letter = NOTE_LETTERS[match[1]!.toLowerCase()]!;\n  const accidental = match[2]?.toLowerCase();\n  const shift =\n    accidental === undefined ? 0 : accidental === 'b' || accidental === '\\u266d' ? -1 : 1;\n  const octave = match[3] === undefined ? 4 : Number(match[3]);\n  return 12 * (octave + 1) + letter + shift;\n}"
+   }
+  ],
+  "native": []
+ },
+ "noteToFreq": {
+  "parts": [
+   {
+    "file": "src/util/music.ts",
+    "line": 70,
+    "endLine": 73,
+    "code": "/** A note name as a frequency in Hz: `pitchToFreq(noteToPitch(name))`. `noteToFreq('a4')` is 440. */\nexport function noteToFreq(name: string): number {\n  return pitchToFreq(noteToPitch(name));\n}"
+   }
+  ],
+  "native": []
+ },
+ "semitonesToSpeed": {
+  "parts": [
+   {
+    "file": "src/util/music.ts",
+    "line": 20,
+    "endLine": 27,
+    "code": "/**\n * A playback-rate ratio for a number of semitones: `2 ** (n / 12)`. It is what a sampler's `speed`\n * takes to play a sample `n` semitones higher (negative `n` is lower): 12 gives 2, -12 gives 0.5.\n * Fractional semitones work.\n */\nexport function semitonesToSpeed(semitones: number): number {\n  return Math.pow(2, semitones / 12);\n}"
+   }
+  ],
+  "native": []
+ },
+ "speedToSemitones": {
+  "parts": [
+   {
+    "file": "src/util/music.ts",
+    "line": 29,
+    "endLine": 32,
+    "code": "/** The inverse of `semitonesToSpeed`: a playback-rate ratio as semitones, fractional. 2 gives 12. */\nexport function speedToSemitones(ratio: number): number {\n  return 12 * Math.log2(ratio);\n}"
+   }
+  ],
+  "native": []
+ },
+ "speedBetween": {
+  "parts": [
+   {
+    "file": "src/util/music.ts",
+    "line": 75,
+    "endLine": 84,
+    "code": "/**\n * The playback-rate ratio that moves a sample from one note to another, for a sampler's `speed`.\n * Each end is a note name (as in `noteToPitch`) or a MIDI note number.\n * `speedBetween('c3', 'e3')` is `semitonesToSpeed(noteToPitch('e3') - noteToPitch('c3'))`.\n */\nexport function speedBetween(from: string | number, to: string | number): number {\n  const a = typeof from === 'number' ? from : noteToPitch(from);\n  const b = typeof to === 'number' ? to : noteToPitch(to);\n  return semitonesToSpeed(b - a);\n}"
+   }
+  ],
+  "native": []
+ },
  "scales": {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 122,
-    "endLine": 128,
+    "line": 188,
+    "endLine": 194,
     "code": "/** Semitone offsets of a named scale. Returns a fresh array; unknown names throw RangeError. */\nexport function scales(name: ScaleName): number[] {\n  if (!Object.hasOwn(SCALE_TABLE, name)) {\n    throw new RangeError(`Unknown scale \"${String(name)}\". Known: ${SCALE_NAMES.join(', ')}`);\n  }\n  return [...SCALE_TABLE[name]];\n}"
    }
   ],
@@ -873,8 +928,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 130,
-    "endLine": 136,
+    "line": 196,
+    "endLine": 202,
     "code": "/** Semitone offsets of a named chord. Returns a fresh array; unknown names throw RangeError. */\nexport function chords(name: ChordName): number[] {\n  if (!Object.hasOwn(CHORD_TABLE, name)) {\n    throw new RangeError(`Unknown chord \"${String(name)}\". Known: ${CHORD_NAMES.join(', ')}`);\n  }\n  return [...CHORD_TABLE[name]];\n}"
    }
   ],
@@ -884,8 +939,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 149,
-    "endLine": 164,
+    "line": 215,
+    "endLine": 230,
     "code": "/**\n * A random note of a scale, as a frequency in Hz. The scale starts on C. The octave is chosen at\n * random from `octaveLow` to `octaveHigh` (default 3 to 7), where octave 5 starts on middle C\n * (MIDI note 60, since the note number is the scale step plus 12 times the octave).\n *\n * Call it once per note: `__('#synth').set({ frequency: randomScale('minor', 4, 5) })`.\n * Pass a seeded source last for the same notes every time.\n */\nexport function randomScale(\n  name: ScaleName,\n  octaveLow = 3,\n  octaveHigh = 7,\n  source?: RandomSource,\n): number {\n  return randomNote(scales(name), octaveLow, octaveHigh, source);\n}"
    }
   ],
@@ -895,8 +950,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 166,
-    "endLine": 177,
+    "line": 232,
+    "endLine": 243,
     "code": "/**\n * A random note of a chord, as a frequency in Hz. Works like `randomScale`, with a chord name such\n * as 'minor_seventh' in place of the scale.\n */\nexport function randomArpeggio(\n  name: ChordName,\n  octaveLow = 3,\n  octaveHigh = 7,\n  source?: RandomSource,\n): number {\n  return randomNote(chords(name), octaveLow, octaveHigh, source);\n}"
    }
   ],
@@ -1104,8 +1159,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 27,
-    "endLine": 52,
+    "line": 93,
+    "endLine": 118,
     "code": "/**\n * Maps `value` from the input range to the output range.\n * - linear: ((value - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin. Not rounded.\n * - log: exponential mapping, as in Cracked:\n *   exp(ln(outMin || 1) + ((ln(outMax || 1) - ln(outMin || 1)) / (inMax - inMin)) * (value - inMin)).\n *   An out bound of 0 is treated as 1 (the original's `|| 1`), so the output is never 0.\n *   'logarithmic' is accepted as another spelling of 'log', as in Cracked.\n *\n * `scale(64, 0, 127, 0, 1)` turns a MIDI controller value into a level of about 0.5.\n */\nexport function scale(\n  value: number,\n  inMin: number,\n  inMax: number,\n  outMin: number,\n  outMax: number,\n  curve: 'linear' | 'log' | 'logarithmic' = 'linear',\n): number {\n  if (curve === 'log' || curve === 'logarithmic') {\n    const minVal = Math.log(outMin || 1);\n    const maxVal = Math.log(outMax || 1);\n    const factor = (maxVal - minVal) / (inMax - inMin);\n    return Math.exp(minVal + factor * (value - inMin));\n  }\n  return ((value - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin;\n}"
    }
   ],
@@ -1115,8 +1170,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 20,
-    "endLine": 25,
+    "line": 86,
+    "endLine": 91,
     "code": "/** Keeps a number inside a range: below `min` gives `min`, above `max` gives `max`. */\nexport function clamp(value: number, min: number, max: number): number {\n  const lo = Math.min(min, max);\n  const hi = Math.max(min, max);\n  return Math.min(Math.max(value, lo), hi);\n}"
    }
   ],
@@ -1126,8 +1181,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 59,
-    "endLine": 62,
+    "line": 125,
+    "endLine": 128,
     "code": "/** Decibels to linear gain. */\nexport function dbToGain(db: number): number {\n  return Math.pow(10, db / 20);\n}"
    }
   ],
@@ -1137,8 +1192,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 54,
-    "endLine": 57,
+    "line": 120,
+    "endLine": 123,
     "code": "/** Linear gain to decibels. 0 gives -Infinity. */\nexport function gainToDb(gain: number): number {\n  return 20 * Math.log10(gain);\n}"
    }
   ],
@@ -1170,8 +1225,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 64,
-    "endLine": 67,
+    "line": 130,
+    "endLine": 133,
     "code": "/** Milliseconds to seconds: `msToSec(250)` is 0.25. */\nexport function msToSec(ms: number): number {\n  return ms / 1000;\n}"
    }
   ],
@@ -1181,8 +1236,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 69,
-    "endLine": 72,
+    "line": 135,
+    "endLine": 138,
     "code": "/** Seconds to milliseconds: `secToMs(0.25)` is 250. */\nexport function secToMs(seconds: number): number {\n  return seconds * 1000;\n}"
    }
   ],
@@ -1192,8 +1247,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 74,
-    "endLine": 77,
+    "line": 140,
+    "endLine": 143,
     "code": "/** Milliseconds to minutes: `msToMin(90000)` is 1.5. */\nexport function msToMin(ms: number): number {\n  return ms / 60000;\n}"
    }
   ],
@@ -1203,8 +1258,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 79,
-    "endLine": 82,
+    "line": 145,
+    "endLine": 148,
     "code": "/** Minutes to milliseconds: `minToMs(1.5)` is 90000. */\nexport function minToMs(minutes: number): number {\n  return minutes * 60000;\n}"
    }
   ],

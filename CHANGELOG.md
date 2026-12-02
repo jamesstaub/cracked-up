@@ -186,6 +186,15 @@ Per-step melodies and slices:
   default, plays the region). Set on each step it plays a loop's slices in a new order. A trigger's
   own `slice` option (counting from 0) still wins.
 
+Tuning helpers:
+
+- **`noteToPitch(name)`**, **`noteToFreq(name)`**, **`semitonesToSpeed(n)`**, **`speedToSemitones(ratio)`**
+  and **`speedBetween(from, to)`**, in `cracked-up/util` and the host's script scope, with docs and
+  editor completion. Note names are a to g, `#` or `s` for sharp, `b` for flat, an optional octave
+  (default 4, may be negative), with C4 = 60; `'bb3'` is B flat 3. Bad names give NaN, not an
+  error. `semitonesToSpeed(n)` is `2 ** (n / 12)`, the ratio for a sampler's `speed`;
+  `speedBetween('c3', 'e3')` is the ratio that retunes a sample from one note to another.
+
 ### Changed
 
 - **Two renames on a bus.** `bus.chain()` is now `bus.send()` (a chain fed a copy of the bus's

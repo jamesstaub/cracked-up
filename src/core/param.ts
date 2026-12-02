@@ -106,27 +106,30 @@ export class ParamImpl {
     }
   }
 
-  /** Seconds a note length lasts now, at most the parameter's maximum (warning once if it was more). */
-  private lengthToSeconds(length: string): number {
+  /**
+   * What a note length makes now, held within the parameter's range (warning once if it was
+   * outside): its seconds, or for a `syncAs: 'period'` parameter the rate of one cycle per length.
+   */
+  private lengthToValue(length: string): number {
     const meta = this.meta as NumberParamMeta;
     let seconds: number;
     try {
       seconds = this.node.engine.transportImpl.seconds(length as Duration);
     } catch {
       throw this.error(
-        `needs a number of seconds or a note length such as '1/8d', got ${JSON.stringify(length)}`,
+        `needs a number or a note length such as '1/8d', got ${JSON.stringify(length)}`,
       );
     }
-    if (seconds > meta.max) {
-      if (!this.clampWarned) {
-        this.clampWarned = true;
-        console.warn(
-          `cracked-up: ${length} is ${seconds.toFixed(3)} seconds at this tempo, more than ${this.name} on ${this.node.type} "${this.node.id}" can hold; it is held at ${meta.max} seconds.`,
-        );
-      }
-      return meta.max;
+    const value = syncedValue(meta, seconds);
+    const held = Math.min(meta.max, Math.max(meta.min, value));
+    if (held !== value && !this.clampWarned) {
+      this.clampWarned = true;
+      const unit = meta.syncAs === 'period' ? 'Hz' : 'seconds';
+      console.warn(
+        `cracked-up: ${length} is ${Number(value.toPrecision(4))} ${unit} at this tempo, outside what ${this.name} on ${this.node.type} "${this.node.id}" can hold; it is held at ${held} ${unit}.`,
+      );
     }
-    return seconds;
+    return held;
   }
 
   /** Attaches the parameter to what the node's build returned, and applies the starting value. */
@@ -530,7 +533,7 @@ export class ParamImpl {
   /** Checks a value against the parameter's kind. */
   private coerce(value: ParamValue): ParamValue {
     if (typeof value === 'string' && this.meta.kind === 'number' && this.meta.sync === true) {
-      return this.lengthToSeconds(value);
+      return this.lengthToValue(value);
     }
     return checkValue(this.meta, value, this.node);
   }
@@ -580,7 +583,7 @@ export function checkValue(
         throw paramError(
           meta,
           node,
-          `needs a number of seconds or a note length such as '1/8d', got ${JSON.stringify(value)}`,
+          `needs a number or a note length such as '1/8d', got ${JSON.stringify(value)}`,
         );
       }
       return value;
@@ -605,4 +608,13 @@ export function checkValue(
     );
   }
   return value;
+}
+
+/**
+ * What a note length of `seconds` makes for a parameter with `sync`: the seconds, or for one with
+ * `syncAs: 'period'` the rate of one cycle per length, in Hz (infinite for a length of nothing).
+ */
+export function syncedValue(meta: NumberParamMeta, seconds: number): number {
+  if (meta.syncAs !== 'period') return seconds;
+  return seconds > 0 ? 1 / seconds : Number.POSITIVE_INFINITY;
 }

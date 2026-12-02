@@ -50,7 +50,7 @@ import type {
 } from '../api';
 import { installBusAliases } from '../core/deprecated';
 import { CrackedUpError } from '../core/errors';
-import { checkValue, paramError } from '../core/param';
+import { checkValue, paramError, syncedValue } from '../core/param';
 import { describeNodeType } from '../core/registry';
 import { SelectorError, matchesCompound, select } from '../selector';
 import type { Selectable, SelectableTree } from '../selector';
@@ -120,7 +120,8 @@ class RemoteParam {
     const previous = this.value;
     const previousSynced = this.synced;
     const length = typeof value === 'string' && this.isSynced() ? value : (synced ?? null);
-    const seconds = typeof value === 'string' && this.isSynced() ? this.secondsOf(value) : value;
+    const seconds =
+      typeof value === 'string' && this.isSynced() ? this.valueOfLength(value) : value;
     if (length === null) delete this.node.synced[this.name];
     else this.node.synced[this.name] = length;
     this.node.values[this.name] = seconds;
@@ -139,14 +140,15 @@ class RemoteParam {
     return this.meta.kind === 'number' && this.meta.sync === true;
   }
 
-  /** Seconds a note length lasts at the tempo the host last reported, at most the parameter's maximum. */
-  secondsOf(length: string): number {
+  /** What a note length makes at the tempo the host last reported (seconds, or Hz for a period), held in range. */
+  valueOfLength(length: string): number {
     const state = this.node.remote.transportState;
     const seconds = beatsToSeconds(
       durationToBeats(length as Duration, state.timeSignature),
       state.bpm,
     );
-    return Math.min(seconds, (this.meta as NumberParamMeta).max);
+    const meta = this.meta as NumberParamMeta;
+    return Math.min(meta.max, Math.max(meta.min, syncedValue(meta, seconds)));
   }
 
   /** Throws what the host would say to this value, so a bad one never leaves the sandbox. */
@@ -328,7 +330,7 @@ class RemoteNode implements Selectable {
       const value = values[meta.name];
       if (typeof value === 'string' && meta.kind === 'number') {
         synced[meta.name] = value;
-        values[meta.name] = params[meta.name]!.secondsOf(value);
+        values[meta.name] = params[meta.name]!.valueOfLength(value);
       }
     }
   }

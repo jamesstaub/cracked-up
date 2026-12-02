@@ -57,6 +57,12 @@ export interface NumberParamMeta extends ParamMetaBase {
    * the transport's duration notation. It then follows the tempo. See `Param.synced`.
    */
   readonly sync?: boolean;
+  /**
+   * With `sync`, what the note length means. 'seconds' (the default): the parameter is that many
+   * seconds long (a delay's time). 'period': the length is one cycle of a rate, so the parameter is
+   * 1 divided by its seconds, in Hz (an lfo's frequency: '1/4' is one cycle per quarter note).
+   */
+  readonly syncAs?: 'seconds' | 'period';
 }
 
 export interface BooleanParamMeta extends ParamMetaBase {
@@ -80,6 +86,7 @@ export type ParamMetaInput =
       unit?: Unit;
       curve?: Curve;
       sync?: boolean;
+      syncAs?: 'seconds' | 'period';
     })
   | (Omit<BooleanParamMeta, 'name' | 'rate' | 'kind'> & { kind?: 'boolean'; rate?: ParamRate })
   | (Omit<ChoiceParamMeta, 'name' | 'rate' | 'kind'> & { kind?: 'choice'; rate?: ParamRate });
@@ -163,9 +170,10 @@ export interface Param<T extends ParamValue = ParamValue> {
   readonly value: T;
 
   /**
-   * For a parameter whose metadata has `sync` (the `time` of delay, comb, delayline and tapedelay):
-   * the note length it follows, such as '1/8d', or null when it holds a plain number. While it is
-   * set, `value` is the seconds that length lasts at the transport's tempo now, and it is worked
+   * For a parameter whose metadata has `sync` (the `time` of delay, comb, delayline and tapedelay;
+   * the `frequency` of lfo): the note length it follows, such as '1/8d', or null when it holds a
+   * plain number. While it is set, `value` is what that length makes at the transport's tempo now
+   * (its seconds; for a rate such as an lfo's frequency, 1 divided by them: Hz), and it is worked
    * out again when the tempo or the time signature changes. Setting a number clears it. Always
    * null for a parameter without `sync`.
    */

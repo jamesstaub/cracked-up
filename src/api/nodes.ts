@@ -155,8 +155,11 @@ export interface SynthParams extends EnvelopeParams {
   resonance: number;
   /** Cents. */
   detune: number;
-  /** Hz: speed of the pitch wobble. */
-  lfoRate: number;
+  /**
+   * Hz: speed of the pitch wobble, or a note length such as '1/4' that is the time of one cycle and
+   * follows the tempo. `value` and `get` always give Hz; the length is `param.synced`.
+   */
+  lfoRate: number | string;
   /** Hz of pitch movement each side. */
   lfoDepth: number;
   gain: number;
@@ -230,7 +233,14 @@ export interface NodeTypeMap {
   >;
   adsr: NodeShape<EnvelopeParams, None, never, GateTrigger>;
   lfo: NodeShape<
-    { frequency: number; depth: number },
+    {
+      /**
+       * Cycles per second (Hz), or a note length such as '1/4' that is the time of one cycle and
+       * follows the tempo. `value` and `get` always give Hz; the length is `param.synced`.
+       */
+      frequency: number | string;
+      depth: number;
+    },
     {
       shape?: 'sine' | 'saw' | 'square' | 'triangle';
       /** Shorthand: when chained into another node, connect to this parameter of it instead of its input. */

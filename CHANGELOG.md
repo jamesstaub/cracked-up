@@ -200,6 +200,21 @@ Delay time that follows the tempo:
   stops it following, as before. It is held at the node's maximum, with one console warning, if
   longer. It works in a sandbox (the string crosses the remote) and in an offline render, and the
   listener goes with the node.
+
+LFO rate that follows the tempo:
+
+- **`frequency` of `lfo` and `lfoRate` of `monosynth` and `polysynth` take a note length that is
+  the period** of one cycle: `__().lfo({ frequency: '1/4' })` is one cycle per quarter note (2 Hz at
+  120 bpm). It is worked out again, as 1 divided by the seconds the length lasts, when the tempo or
+  time signature changes, gliding over 50 ms without restarting the wave. Options, `set()`,
+  `param.set('1 bar')`, `describe()`/`apply()` and the remote work as for a delay's time; a number,
+  `reset()` or a ramp stops it following. `param.value` is Hz, `param.synced` the length. It is held
+  between the parameter's minimum and maximum (0.01 to 50 Hz for the lfo) with one warning. The
+  wave runs freely: its phase is not locked to the bar. `stepper` has no rate parameter and did not
+  change.
+- Parameter metadata: **`syncAs: 'period'`** next to `sync: true` says the length is one cycle of a
+  rate, so the parameter is 1 divided by its seconds (the default, `'seconds'`, is the length
+  itself). `NumberParamMeta` has it, and `describe(type)` reports it.
 - A parameter whose metadata has `sync: true` accepts note lengths (any node type can declare it).
   **`param.synced`** is the note length it follows or `null`; `value` stays the seconds. `'change'`
   events carry `synced` and `fromTempo`; `describe()` lists `synced` per node and `apply()` keeps it;

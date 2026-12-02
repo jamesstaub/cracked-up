@@ -555,12 +555,12 @@ export const API: Readonly<Record<ReceiverKind, readonly ApiMember[]>> = {
     {
       name: 'synced',
       description:
-        "For the time of a delay, comb, delayline or tapedelay: the note length it follows ('1/8d'), or null for a plain number. While set, `value` is the seconds that length lasts at the tempo now. Set a note length with `set('1/8d')`; setting a number clears it.",
+        "For the time of a delay, comb, delayline or tapedelay, and the frequency of an lfo: the note length it follows ('1/8d'), or null for a plain number. While set, `value` is what that length makes at the tempo now: its seconds, or for an lfo's frequency (where the length is one cycle) 1 divided by them, in Hz. Set a note length with `set('1/8d')`; setting a number clears it.",
     },
     {
       name: 'meta',
       description:
-        "The parameter's metadata: range, unit, curve, description, and `sync` when the parameter takes note lengths.",
+        "The parameter's metadata: range, unit, curve, description, `sync` when the parameter takes note lengths, and `syncAs: 'period'` when the length is one cycle of a rate (Hz), not a time.",
     },
     {
       name: 'normalized',

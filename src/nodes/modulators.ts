@@ -28,7 +28,10 @@ export const lfo = defineNode({
       max: 50,
       unit: 'hz',
       curve: 'log',
-      description: 'How many times per second the wave repeats.',
+      sync: true,
+      syncAs: 'period',
+      description:
+        "How many times per second the wave repeats, or a note length such as '1/4' that is the time of one cycle (one cycle per quarter note) and follows the tempo. It keeps its own pace, not the bar's: its phase is not locked to the beat. From 0.01 to 50 Hz, so a longer or shorter length is held at the nearest.",
     },
     depth: depthParam,
   },

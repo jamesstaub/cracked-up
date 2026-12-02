@@ -916,6 +916,31 @@ __.transport.bpm = 90;               // a synced time is worked out again</code>
           one, stops it following. A time signature change is followed too, which matters for
           <code>'1 bar'</code>.
         </p>
+        <p id="synced-rate">
+          <strong>An lfo's rate follows the tempo too.</strong> The <code>frequency</code> of an
+          <code>lfo</code> (and the <code>lfoRate</code> of <code>monosynth</code> and
+          <code>polysynth</code>) takes a note length that is the time of <em>one cycle</em>:
+          <code>__().lfo({ frequency: '1/4' })</code> makes one cycle per quarter note, which is 2
+          Hz at 120 bpm and 1 Hz at 60. It is worked out again when the tempo or the time signature
+          changes, and works in options, <code>set()</code>, <code>param.set('1 bar')</code>, a
+          snapshot and a sandbox, as a delay's time does. Here <code>param.value</code> is in Hz, 1
+          divided by the seconds the length lasts, while <code>param.synced</code> is the length. A
+          number, <code>reset()</code> or a <code>ramp</code> stops it following.
+        </p>
+        <pre
+          data-static
+        ><code>__().lfo({ frequency: '1/4' }).lowpass({ frequency: 800, depth: 600 }).to('main');
+__('lfo').set({ frequency: '1 bar' });   // one cycle a bar
+__.transport.bpm = 90;                   // the rate is worked out again</code></pre>
+        <p>
+          The rate is held between the lfo's limits of 0.01 and 50 Hz, with one console warning: '4
+          bars' at 60 bpm is 16 seconds, 0.0625 Hz, which fits, but a length over 100 seconds (such
+          as '100 bars' at 60 bpm) is held at 0.01 Hz and '1/256' at 60 bpm (64 Hz) is held at 50
+          Hz. Following the tempo only keeps the <em>rate</em>: the wave runs freely, and its phase
+          is not locked to the bar or the beat, so it does not restart on the downbeat. A tempo
+          change glides the rate over 50 milliseconds without restarting the wave, so the phase
+          carries on from where it was.
+        </p>
         <p>
           About 20 milliseconds is enough to remove the crackle and too short to feel as lag. The
           parameter's <code>value</code> is the target straight away, and <code>change</code> fires

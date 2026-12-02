@@ -102,7 +102,10 @@ function synthParams(
       max: 50,
       unit: 'hz',
       curve: 'log',
-      description: 'How many times per second the pitch wobble (vibrato) repeats.',
+      sync: true,
+      syncAs: 'period',
+      description:
+        "How many times per second the pitch wobble (vibrato) repeats, or a note length such as '1/4' that is the time of one cycle and follows the tempo.",
       drives: [{ select: '#lfo', param: 'frequency' }],
     },
     lfoDepth: {

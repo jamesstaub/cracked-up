@@ -51,7 +51,9 @@ export function normalizeParamMeta(name: string, input: ParamMetaInput): ParamMe
     curve: number.curve ?? 'linear',
     rate: number.rate ?? 'audio',
     ...(number.step === undefined ? {} : { step: number.step }),
-    ...(number.sync === true ? { sync: true } : {}),
+    ...(number.sync === true
+      ? { sync: true, ...(number.syncAs === 'period' ? { syncAs: 'period' as const } : {}) }
+      : {}),
     ...description,
   };
 }

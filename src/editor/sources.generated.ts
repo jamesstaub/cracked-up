@@ -917,8 +917,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 188,
-    "endLine": 194,
+    "line": 198,
+    "endLine": 204,
     "code": "/** Semitone offsets of a named scale. Returns a fresh array; unknown names throw RangeError. */\nexport function scales(name: ScaleName): number[] {\n  if (!Object.hasOwn(SCALE_TABLE, name)) {\n    throw new RangeError(`Unknown scale \"${String(name)}\". Known: ${SCALE_NAMES.join(', ')}`);\n  }\n  return [...SCALE_TABLE[name]];\n}"
    }
   ],
@@ -928,8 +928,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 196,
-    "endLine": 202,
+    "line": 206,
+    "endLine": 212,
     "code": "/** Semitone offsets of a named chord. Returns a fresh array; unknown names throw RangeError. */\nexport function chords(name: ChordName): number[] {\n  if (!Object.hasOwn(CHORD_TABLE, name)) {\n    throw new RangeError(`Unknown chord \"${String(name)}\". Known: ${CHORD_NAMES.join(', ')}`);\n  }\n  return [...CHORD_TABLE[name]];\n}"
    }
   ],
@@ -939,8 +939,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 215,
-    "endLine": 230,
+    "line": 225,
+    "endLine": 240,
     "code": "/**\n * A random note of a scale, as a frequency in Hz. The scale starts on C. The octave is chosen at\n * random from `octaveLow` to `octaveHigh` (default 3 to 7), where octave 5 starts on middle C\n * (MIDI note 60, since the note number is the scale step plus 12 times the octave).\n *\n * Call it once per note: `__('#synth').set({ frequency: randomScale('minor', 4, 5) })`.\n * Pass a seeded source last for the same notes every time.\n */\nexport function randomScale(\n  name: ScaleName,\n  octaveLow = 3,\n  octaveHigh = 7,\n  source?: RandomSource,\n): number {\n  return randomNote(scales(name), octaveLow, octaveHigh, source);\n}"
    }
   ],
@@ -950,8 +950,8 @@ export const HELPER_SOURCES: Readonly<Record<string, SourceEntry>> = {
   "parts": [
    {
     "file": "src/util/music.ts",
-    "line": 232,
-    "endLine": 243,
+    "line": 242,
+    "endLine": 253,
     "code": "/**\n * A random note of a chord, as a frequency in Hz. Works like `randomScale`, with a chord name such\n * as 'minor_seventh' in place of the scale.\n */\nexport function randomArpeggio(\n  name: ChordName,\n  octaveLow = 3,\n  octaveHigh = 7,\n  source?: RandomSource,\n): number {\n  return randomNote(chords(name), octaveLow, octaveHigh, source);\n}"
    }
   ],

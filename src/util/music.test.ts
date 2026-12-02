@@ -84,8 +84,52 @@ describe('scales and chords', () => {
     expect(scales('wholetone')).toEqual([0, 2, 4, 6, 8, 10]);
     expect(chords('minor')).toEqual([0, 3, 7]);
     expect(chords('thirteenth')).toEqual([0, 4, 7, 10, 14, 17, 21]);
-    expect(SCALE_NAMES).toHaveLength(7);
+    expect(SCALE_NAMES).toHaveLength(17);
     expect(CHORD_NAMES).toHaveLength(10);
+  });
+  it('keeps the first seven names and values, and adds the modes, minors, pentatonics, blues and chromatic', () => {
+    expect(SCALE_NAMES.slice(0, 7)).toEqual([
+      'major',
+      'minor',
+      'wholetone',
+      'overtone',
+      'lydian',
+      'mixolydian',
+      'ionian',
+    ]);
+    expect(scales('minor')).toEqual([0, 2, 3, 5, 7, 8, 10]);
+    expect(scales('overtone')).toEqual([0, 2, 4, 6, 7, 9, 10]);
+    const added: Record<string, number[]> = {
+      dorian: [0, 2, 3, 5, 7, 9, 10],
+      phrygian: [0, 1, 3, 5, 7, 8, 10],
+      locrian: [0, 1, 3, 5, 6, 8, 10],
+      aeolian: [0, 2, 3, 5, 7, 8, 10],
+      harmonic_minor: [0, 2, 3, 5, 7, 8, 11],
+      melodic_minor: [0, 2, 3, 5, 7, 9, 11],
+      major_pentatonic: [0, 2, 4, 7, 9],
+      minor_pentatonic: [0, 3, 5, 7, 10],
+      blues: [0, 3, 5, 6, 7, 10],
+      chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    };
+    for (const [name, offsets] of Object.entries(added)) {
+      expect(scales(name as never), name).toEqual(offsets);
+    }
+    expect(scales('aeolian')).toEqual(scales('minor'));
+  });
+  it('every scale starts at 0 and rises within one octave', () => {
+    for (const n of SCALE_NAMES) {
+      const s = scales(n);
+      expect(s[0], n).toBe(0);
+      for (let i = 1; i < s.length; i++) expect(s[i]!, n).toBeGreaterThan(s[i - 1]!);
+      expect(s[s.length - 1]!, n).toBeLessThanOrEqual(11);
+    }
+  });
+  it('randomScale and randomArpeggio work with the new names', () => {
+    const r = createRandom(3);
+    for (const n of SCALE_NAMES) {
+      expect(Number.isFinite(randomScale(n, 3, 5, r)), n).toBe(true);
+      expect(Number.isFinite(randomArpeggio('major', 3, 5, r))).toBe(true);
+    }
   });
   it('returns fresh arrays', () => {
     const a = scales('major');

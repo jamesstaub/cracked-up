@@ -12,6 +12,11 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
 
 ### Added
 
+- **More scales.** `scales(name)` (and `randomScale`) also know `dorian`, `phrygian`, `locrian`,
+  `aeolian` (the same as `minor`), `harmonic_minor`, `melodic_minor` (the ascending form),
+  `major_pentatonic`, `minor_pentatonic`, `blues` (the six-note minor blues scale) and `chromatic`.
+  The earlier names and their values are unchanged.
+
 Buses and the graph:
 
 - **Inserts on a bus.** Calling a node type on a bus puts that node inside the bus, in series

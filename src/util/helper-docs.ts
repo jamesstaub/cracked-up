@@ -335,7 +335,7 @@ export const HELPER_GROUPS: readonly HelperGroup[] = [
         name: 'scales',
         signature: 'scales(name)',
         description:
-          'The notes of a scale as semitones above its first note. Names: major, minor, wholetone, overtone, lydian, mixolydian, ionian.',
+          'The notes of a scale as semitones above its first note. Names: major, minor, wholetone, overtone, lydian, mixolydian, ionian, dorian, phrygian, locrian, aeolian (the same as minor), harmonic_minor, melodic_minor (the ascending form), major_pentatonic, minor_pentatonic, blues (the minor blues scale, six notes) and chromatic.',
         example: "scales('minor')",
         result: '[0, 2, 3, 5, 7, 8, 10]',
         fn: util.scales,

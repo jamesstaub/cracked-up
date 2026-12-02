@@ -1117,7 +1117,7 @@ export const smooth = defineNode({
     const lowCrossover = value('lowCrossover');
     const highCrossover = value('highCrossover');
     const mix = value('mix');
-    const input = __.bus('in').chain();
+    const input = __.bus('in').send();
 
     // The compressed bands meet here.
     __().gain({ id: 'wet', gain: mix }).to('out');
@@ -2377,7 +2377,7 @@ export const sampler = defineNode({
     const time = value('time');
     const drive = value('drive');
     const mix = value('mix');
-    const input = __.bus('in').chain();
+    const input = __.bus('in').send();
 
     __().gain({ id: 'wet', gain: mix }).to('out');
     input.gain({ id: 'dry', gain: 1 - mix }).to('out');

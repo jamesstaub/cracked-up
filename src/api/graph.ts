@@ -134,6 +134,23 @@ export interface Node<K extends NodeType = NodeType> {
    */
   playheads(at?: number, into?: number[]): number[];
 
+  /**
+   * How many voices the node has sounding at the audio time `at` (default: now): for a sampler,
+   * what a UI shows against `maxVoices`. 0 when nothing sounds and for node types without voices.
+   * Worked out from what each voice was told, like `playheads`, so it is cheap enough to ask on
+   * every animation frame and allocates nothing. A voice counts from its start to the moment it
+   * ends or is stopped, a looping one until it is released. Not available to a sandboxed script:
+   * a remote's nodes answer 0.
+   */
+  activeVoices(at?: number): number;
+
+  /**
+   * The most voices the node sounds at once when its `choke` is off (a sampler's `voices` option,
+   * 16 by default), or null for node types without voices. Unlike `activeVoices` this is also
+   * known to a sandboxed script, from the node's options.
+   */
+  readonly maxVoices: number | null;
+
   /** Native output, for hosts that need to attach their own analyser or visualiser. Read-only use. */
   readonly output: AudioNode | null;
 

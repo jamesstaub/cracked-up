@@ -73,6 +73,23 @@ describe('remote: play position', () => {
   });
 });
 
+describe('remote: voice count', () => {
+  it('is host-only, but the limit is known from the options', async () => {
+    const { scope, remote, __ } = await linked(0.5);
+    __().sampler({ id: 's', buffer: 'stairs', choke: false }).to('main');
+    __().sampler({ id: 'six', buffer: 'stairs', voices: 6 }).to('main');
+    __().gain({ id: 'g' });
+    __('#s').trigger({ at: 0 }).trigger({ at: 0.1 });
+    remote.flush();
+    expect(__('#s').first()!.activeVoices(0.2)).toBe(0);
+    expect(scope.select('#s').first()!.activeVoices(0.2)).toBe(2);
+    expect(__('#s').first()!.maxVoices).toBe(16);
+    expect(__('#six').first()!.maxVoices).toBe(6);
+    expect(scope.select('#six').first()!.maxVoices).toBe(6);
+    expect(__('#g').first()!.maxVoices).toBeNull();
+  });
+});
+
 describe('remote: loop points', () => {
   it('are parameters like any other', async () => {
     const { engine, remote, __ } = await linked(0.5);

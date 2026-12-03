@@ -399,6 +399,14 @@ export class NodeImpl {
     return into;
   }
 
+  activeVoices(at: number = this.engine.now()): number {
+    return this.disposed ? 0 : (this.built.activeVoices?.(at) ?? 0);
+  }
+
+  get maxVoices(): number | null {
+    return this.disposed ? null : (this.built.maxVoices ?? null);
+  }
+
   /**
    * Cuts off everything the node sounds or holds from `at` (see `BuiltNode.silence`): a macro's inner
    * nodes each in turn, an ordinary node through its own `silence`, or its `release` if it has none.

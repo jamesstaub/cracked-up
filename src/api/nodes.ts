@@ -467,6 +467,13 @@ export interface BuiltNode {
    * on every animation frame, so it should do little and make nothing.
    */
   playheads?(at: number, into: number[]): void;
+  /**
+   * For a node that plays voices: how many are sounding at the audio time `at`. This is what
+   * `node.activeVoices()` returns. Called on animation frames: no allocation.
+   */
+  activeVoices?(at: number): number;
+  /** For a node that plays voices: the most it sounds at once with its `choke` off. */
+  readonly maxVoices?: number;
   dispose?(): void;
 }
 

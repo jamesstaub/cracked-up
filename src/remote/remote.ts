@@ -439,6 +439,18 @@ class RemoteNode implements Selectable {
     return into;
   }
 
+  /** Voices are counted where the audio is: on the host. */
+  activeVoices(): number {
+    return 0;
+  }
+
+  /** What the options say; a sampler's default is the host's. */
+  get maxVoices(): number | null {
+    if (this.type !== 'sampler') return null;
+    const limit = this.init['voices'];
+    return typeof limit === 'number' && limit >= 1 ? limit : 16;
+  }
+
   dispose(): void {
     this.remote.removeNodes([this]);
   }

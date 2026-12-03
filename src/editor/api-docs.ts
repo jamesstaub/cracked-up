@@ -397,6 +397,17 @@ export const API: Readonly<Record<ReceiverKind, readonly ApiMember[]>> = {
         "For a sampler: the buffer store entry it plays (key, duration, slices, buffer), or null. Its duration is the real range of start, end, loopStart and loopEnd. It follows setOption('buffer', ...).",
     },
     {
+      name: 'activeVoices',
+      signature: 'activeVoices(at?)',
+      description:
+        'How many voices of a sampler are sounding at an audio time (default: now), against maxVoices. Cheap enough to ask on every animation frame. 0 for other node types, and always in a sandbox.',
+    },
+    {
+      name: 'maxVoices',
+      description:
+        'The most voices a sampler sounds at once with choke off (its voices option, 16 by default), or null for node types without voices. Known in a sandbox too.',
+    },
+    {
       name: 'playheads',
       signature: 'playheads(at?, into?)',
       description:

@@ -84,6 +84,12 @@ The sampler:
   `{ op: 'option', target, at, name, value }`, and the scope emits `option:changed`.
 - `node.buffer`: the buffer store entry a sampler plays (`key`, `duration`, `slices`, `buffer`), or
   null. Its `duration` is the real range of `start`, `end`, `loopStart` and `loopEnd`.
+- **Voice count.** `node.activeVoices(at?)` is how many voices a sampler has sounding at an audio
+  time (default: now), and `node.maxVoices` the most it sounds at once with `choke` off (the
+  `voices` option, 16 by default; null for node types without voices). Both are cheap and
+  allocation free, so a UI can read them on every animation frame. A sandboxed script's
+  `activeVoices()` is always 0, as `playheads()` is empty, but its `maxVoices` is known from the
+  options. A `BuiltNode` gives them as `activeVoices(at)` and `maxVoices`.
 - **Play position.** `node.playheads(at?, into?)` gives where each sounding voice of a sampler is
   in its buffer, in seconds, at an audio time, for drawing a play cursor. It is worked out from
   what each voice was told, and a remote's nodes answer with nothing.
@@ -289,6 +295,22 @@ Tuning helpers:
 
 ### Fixed
 
+- **A sampler's loop switched off now ends the voices that are looping.** Before, `loop` was read
+  once, when a voice was triggered, so setting it back to false left sounding voices looping until
+  they were released. Now each looping voice plays on from where it is to the end of its region
+  (`end`, or the end of the buffer) and stops: not cut off, not looping on. It works for a change
+  scheduled ahead (`set({ loop: false }, { at })`), at any speed, and `release()`, `duration`,
+  choke and `stopAll()` still stop the voice. Switching `loop` on reaches only later triggers; a
+  voice triggered with `loop` of its own keeps it. `playheads()` follows the hand-over.
+- A sampler's `voices` limit counted voices that had already ended or been stopped by the time of a
+  new trigger, so with `choke` off and triggers scheduled ahead it could stop a voice for no reason
+  or let more than the limit sound. Only voices still sounding at the trigger's time count now.
+- A voice triggered with a `speed` of its own (`trigger({ speed: 1.5 })`) no longer jumps to a
+  later change of the `speed` parameter; voices without one still follow it, as before.
+- The sampler's parameter descriptions now say which are read when a voice is triggered (`start`,
+  `end`, `loop`, `loopStart`, `loopEnd`, `reverse`, `slice`), which reach voices already sounding
+  (`speed`, `gain`, and `loop` off), and that any numeric parameter, `loop` and `reverse` may be
+  given per trigger, `speed` included.
 - The editor's tooltips (a type's parameters, a completion's docs) scroll inside their box when
   they have more to say than the room above or below the line; they no longer spill out of it.
 - `transport.onDisplay` added through a scope's view hears only that scope's sequences and is

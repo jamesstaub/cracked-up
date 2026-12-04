@@ -26,16 +26,40 @@ interface Part {
   end: number;
 }
 
+/** The shape of a fade, from 0 (silent) to 1 (full) over 0 to 1, and how many straight segments draw it. */
+const SHAPES: Record<string, { at(x: number): number; segments: number }> = {
+  linear: { at: (x) => x, segments: 1 },
+  hann: { at: (x) => 0.5 - 0.5 * Math.cos(Math.PI * x), segments: 12 },
+};
+
+/** Breakpoints of a voice's level: [time, level] pairs in time order, straight lines between them. */
+type Points = [number, number][];
+
 interface Voice {
   /** The sources that play the voice. The last is the one sounding now or next. */
   readonly parts: Part[];
-  /** Where the sources connect to: the node that gives its velocity, or the output. */
+  /** Where the sources connect to: the node that gives its velocity and fades, or the output. */
   readonly sink: AudioNode;
+  /** The level of that node over time (null with no node: no fade and a velocity of 1). */
+  readonly gain: AudioParam | null;
+  readonly level: number;
+  /** Seconds of fade, as this voice was triggered, and the shape name. */
+  readonly fadeIn: number;
+  readonly fadeOut: number;
+  readonly fadeShape: string;
+  /** When `duration` ends it, or Infinity. A planned end: its fade-out finishes at it. */
+  plannedStop: number;
+  /** When it was cut off (and its fade-out began), or Infinity. */
+  cutFrom: number;
+  /** Seconds of fade-out after `cutFrom`. */
+  tail: number;
   /** The names of the parameters this trigger gave its own number or flag for: later changes of them pass it by. */
   readonly own: ReadonlySet<string>;
   readonly startTime: number;
-  /** When the voice has been told to stop, or Infinity if it plays to its end. */
+  /** When its sources have been told to stop (after a fade-out, if it was cut), or Infinity. */
   stopTime: number;
+  /** When it stops counting as sounding: the cut or planned stop, before any fade-out; or Infinity. */
+  limit: number;
   /** Where it starts, and how much it plays unless it loops: seconds of the buffer it plays. */
   readonly from: number;
   readonly length: number;
@@ -57,7 +81,7 @@ interface Voice {
  * when it is not sounding then. Worked out from what the voice was told, not read from the audio.
  */
 function positionOf(voice: Voice, time: number): number {
-  if (time < voice.startTime || time >= voice.stopTime) return Number.NaN;
+  if (time < voice.startTime || time >= voice.limit) return Number.NaN;
   let place = voice.from + playedBetween(voice, voice.startTime, time);
   if (voice.loop) {
     const [loopStart, loopEnd] = voice.loop;
@@ -118,15 +142,122 @@ function noteRate(voice: Voice, rate: number, at: number, sampleRate: number): v
   }
 }
 
+/** The audio time a voice reaches the end of its region at the speeds it was given, or Infinity if it loops on. */
+function naturalEnd(voice: Voice): number {
+  let base = voice.startTime;
+  let amount = voice.length;
+  if (voice.loop) {
+    if (voice.loopOffAt === Number.POSITIVE_INFINITY) return Number.POSITIVE_INFINITY;
+    const place = wrapped(
+      voice,
+      voice.from + playedBetween(voice, voice.startTime, voice.loopOffAt),
+    );
+    base = voice.loopOffAt;
+    amount = voice.from + voice.length - place;
+  }
+  for (let i = 0; i < voice.times.length; i++) {
+    const begin = Math.max(voice.times[i]!, base);
+    const until = i + 1 < voice.times.length ? voice.times[i + 1]! : Number.POSITIVE_INFINITY;
+    if (until <= begin) continue;
+    const rate = voice.rates[i]!;
+    if (rate * (until - begin) >= amount) return begin + amount / rate;
+    amount -= rate * (until - begin);
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
+/** When a voice ends on its own or at its `duration`, whichever is first. */
+const plannedEnd = (voice: Voice): number => Math.min(naturalEnd(voice), voice.plannedStop);
+
+/** Breakpoints of a ramp from one level to another over `seconds`, shaped by `shape`. */
+function ramp(
+  into: Points,
+  from: number,
+  to: number,
+  begin: number,
+  seconds: number,
+  shape: string,
+) {
+  const { at, segments } = SHAPES[shape] ?? SHAPES['linear']!;
+  const steps = seconds > 0 ? segments : 1;
+  for (let k = 0; k <= steps; k++) {
+    into.push([begin + (seconds * k) / steps, from + (to - from) * at(k / steps)]);
+  }
+}
+
+/** The level a set of breakpoints has at a time. */
+function levelAt(points: Points, time: number): number {
+  let level = points[0]![1];
+  for (let i = 0; i < points.length; i++) {
+    const [t, v] = points[i]!;
+    if (t > time) {
+      if (i === 0) return level;
+      const [t0, v0] = points[i - 1]!;
+      return t > t0 ? v0 + ((v - v0) * (time - t0)) / (t - t0) : v;
+    }
+    level = v;
+  }
+  return level;
+}
+
+/**
+ * Draws a voice's level from scratch on its gain node: a fade in from its start, full level, a fade
+ * out that ends where the voice does (each fade shortened to half the voice if it is that short),
+ * and if it was cut off, a fade out from the cut instead, starting at the level it had then. Drawn
+ * again whenever something moves the end: a change of speed, a loop switched off, a cut.
+ */
+function plan(voice: Voice): void {
+  const gain = voice.gain;
+  if (!gain) return;
+  const end = plannedEnd(voice);
+  const half = (end - voice.startTime) / 2;
+  const fadeIn = Math.min(voice.fadeIn, half);
+  const fadeOut = Math.min(voice.fadeOut, half);
+  const points: Points = [];
+  if (fadeIn > 0) ramp(points, 0, voice.level, voice.startTime, fadeIn, voice.fadeShape);
+  else points.push([voice.startTime, voice.level]);
+  if (Number.isFinite(end) && fadeOut > 0) {
+    points.push([end - fadeOut, voice.level]);
+    ramp(points, voice.level, 0, end - fadeOut, fadeOut, voice.fadeShape);
+  }
+  let drawn = points;
+  if (Number.isFinite(voice.cutFrom)) {
+    const level = levelAt(points, voice.cutFrom);
+    drawn = points.filter(([t]) => t < voice.cutFrom);
+    ramp(drawn, level, 0, voice.cutFrom, voice.tail, voice.fadeShape);
+  }
+  gain.cancelScheduledValues(0);
+  gain.setValueAtTime(drawn[0]![1], drawn[0]![0]);
+  for (let i = 1; i < drawn.length; i++) gain.linearRampToValueAtTime(drawn[i]![1], drawn[i]![0]);
+}
+
 /**
  * Stops a voice at `time` unless it already stops sooner. A later `stop()` replaces an earlier one, so
  * calling it blindly would let a voice cut short by its own `duration` ring on until the next trigger.
+ *
+ * A voice that is cut off (not `planned`, as its `duration` is) fades out over its `fadeOut` from
+ * `time`, and its sources are stopped when that is done. One already in the fade-out before its own
+ * end is left to finish it. A voice that has not started by `time` is never heard.
  */
-function stopVoice(voice: Voice, time: number): void {
-  if (time >= voice.stopTime) return;
-  voice.stopTime = time;
+function stopVoice(voice: Voice, time: number, planned = false): void {
+  if (time >= voice.limit) return;
+  let tail = 0;
+  if (!planned && voice.gain && voice.fadeOut > 0 && time > voice.startTime) {
+    const end = plannedEnd(voice);
+    const fadeOut = Math.min(voice.fadeOut, (end - voice.startTime) / 2);
+    if (Number.isFinite(end) && time >= end - fadeOut) return;
+    tail = Math.min(voice.fadeOut, end - time);
+  }
+  voice.limit = time;
+  if (planned) voice.plannedStop = time;
+  if (tail > 0) {
+    voice.cutFrom = time;
+    voice.tail = tail;
+  }
+  voice.stopTime = Math.min(voice.stopTime, time + tail);
   // a source that is handed on at its end time keeps that, if it is sooner
-  for (const part of voice.parts) part.source.stop(Math.min(time, part.end));
+  for (const part of voice.parts) part.source.stop(Math.min(voice.stopTime, part.end));
+  if (tail > 0 || planned) plan(voice);
 }
 
 /**
@@ -137,7 +268,7 @@ export const sampler = defineNode({
   type: 'sampler',
   category: 'source',
   description:
-    'Plays a recorded sound each time it is triggered. Every trigger starts a new voice, so nothing needs stopping or rewinding between hits. Silent until it has a buffer. A voice takes start, end, loop, loopStart, loopEnd, reverse and slice as they are when it is triggered; only speed, gain and a loop switched off reach voices already sounding.',
+    'Plays a recorded sound each time it is triggered. Every trigger starts a new voice, so nothing needs stopping or rewinding between hits. Silent until it has a buffer. A voice takes start, end, loop, loopStart, loopEnd, reverse, slice, fadeIn, fadeOut and fadeShape as they are when it is triggered; only speed, gain and a loop switched off reach voices already sounding. Every voice fades in and out over a few milliseconds, so a cut or the edge of a region does not click (fadeIn: 0, fadeOut: 0 turn that off).',
   options: {
     buffer: {
       type: 'string | AudioBuffer | BufferRef',
@@ -155,7 +286,7 @@ export const sampler = defineNode({
       type: 'number',
       default: '16',
       description:
-        'Most voices sounding at once when choke is off (node.maxVoices; node.activeVoices() counts them). A trigger that would be one more cuts off the voice that started first, at the trigger time and without a fade; voices that have already ended or been stopped by then do not count.',
+        'Most voices sounding at once when choke is off (node.maxVoices; node.activeVoices() counts them). A trigger that would be one more cuts off the voice that started first, at the trigger time (it fades out over fadeOut); voices that have already ended, or been cut off (even if still fading out), by then do not count.',
     },
   },
   triggerOptions: {
@@ -243,6 +374,31 @@ export const sampler = defineNode({
       description:
         "Which slice a trigger plays, counting from 1, by the buffer's slice boundaries (wrapping past the last). 0 plays the region from start to end. Set it on each step to play a loop's slices in a new order. A trigger's own slice option (counting from 0) wins. Read when a voice is triggered.",
     },
+    fadeIn: {
+      default: 0.002,
+      min: 0,
+      max: 0.5,
+      unit: 'seconds',
+      rate: 'control',
+      description:
+        "Seconds a voice takes to fade in from silence when it starts, so a region that begins in the middle of a sound does not click. 2 ms by default: too short to hear as a fade. 0 starts the voice with no fade at all. 0.02 to 0.1 makes a window for grains. Shortened to half the voice's length when the voice is shorter than the two fades together. Read when a voice is triggered; a trigger's own fadeIn wins.",
+    },
+    fadeOut: {
+      default: 0.005,
+      min: 0,
+      max: 0.5,
+      unit: 'seconds',
+      rate: 'control',
+      description:
+        "Seconds a voice takes to fade out, ending where the voice ends (the end of its region at its speed, its duration, a loop switched off) or, for a voice that is cut off (a trigger that chokes it, release(), the voice limit, a stop), starting at the cut. 5 ms by default. 0 ends the voice at once. Shortened to half the voice's length for a short voice. Read when a voice is triggered; a trigger's own fadeOut wins.",
+    },
+    fadeShape: {
+      default: 'linear',
+      choices: ['linear', 'hann'],
+      rate: 'control',
+      description:
+        "The curve of both fades. 'linear' is a straight line. 'hann' is a raised cosine: smoother at both ends, the usual window for short grains. Read when a voice is triggered; a trigger's own fadeShape wins.",
+    },
     gain: {
       default: 1,
       min: 0,
@@ -278,7 +434,7 @@ export const sampler = defineNode({
      */
     const endLoop = (voice: Voice, at: number) => {
       const time = Math.max(at, voice.startTime);
-      if (time >= voice.stopTime || time >= voice.loopOffAt) return;
+      if (time >= voice.limit || time >= voice.loopOffAt) return;
       const previous = voice.parts[voice.parts.length - 1]!;
       const place = wrapped(voice, voice.from + playedBetween(voice, voice.startTime, time));
       const rest = voice.from + voice.length - place;
@@ -299,6 +455,8 @@ export const sampler = defineNode({
       voice.parts.push(part);
       if (Number.isFinite(voice.stopTime)) source.stop(voice.stopTime);
       watch(voice, part);
+      // The voice now has an end, and fades out before it.
+      plan(voice);
     };
 
     /** Takes the voice out of the set once its last source has ended. */
@@ -327,8 +485,13 @@ export const sampler = defineNode({
             for (const part of voice.parts)
               part.source.playbackRate.setValueAtTime(value as number, at);
             noteRate(voice, value as number, at, context.audio.sampleRate);
+            // The end of the region comes sooner or later: its fade-out moves with it.
+            plan(voice);
           }
         },
+        fadeIn() {},
+        fadeOut() {},
+        fadeShape() {},
         start() {},
         end() {},
         // Turned off, each voice that is looping plays on from where it is to the end of its region and
@@ -425,12 +588,22 @@ export const sampler = defineNode({
         }
 
         const speed = number('speed');
+        const fadeIn = Math.max(0, number('fadeIn'));
+        const fadeOut = Math.max(0, number('fadeOut'));
+        const shape =
+          typeof options['fadeShape'] === 'string'
+            ? options['fadeShape']
+            : (context.value('fadeShape', at) as string);
         const source = new AudioBufferSourceNode(context.audio, {
           buffer: reverse ? reversed(buffer) : buffer,
           playbackRate: speed,
         });
         const velocity = typeof options['velocity'] === 'number' ? options['velocity'] : 1;
-        const level = velocity === 1 ? null : new GainNode(context.audio, { gain: velocity });
+        // A node for what is particular to the voice: its velocity and its fades. With neither it is left out.
+        const level =
+          velocity === 1 && fadeIn === 0 && fadeOut === 0
+            ? null
+            : new GainNode(context.audio, { gain: fadeIn > 0 ? 0 : velocity });
         if (level) {
           source.connect(level);
           level.connect(out);
@@ -454,9 +627,18 @@ export const sampler = defineNode({
         const voice: Voice = {
           parts: [part],
           sink: level ?? out,
+          gain: level?.gain ?? null,
+          level: velocity,
+          fadeIn,
+          fadeOut,
+          fadeShape: shape,
+          plannedStop: Infinity,
+          cutFrom: Infinity,
+          tail: 0,
           own: given,
           startTime: at,
           stopTime: Infinity,
+          limit: Infinity,
           from,
           length,
           loop: repeats,
@@ -466,7 +648,9 @@ export const sampler = defineNode({
           times: [at],
           rates: [speed],
         };
-        if (typeof options['duration'] === 'number') stopVoice(voice, at + options['duration']);
+        if (typeof options['duration'] === 'number')
+          stopVoice(voice, at + options['duration'], true);
+        plan(voice);
         voices.add(voice);
         watch(voice, part);
       },

@@ -73,7 +73,12 @@ export class ParamImpl {
     this.meta = meta;
     this.base = initial === undefined ? meta.default : this.coerce(initial);
     this.baseLine = new Timeline<ParamValue>(this.base);
-    if (typeof initial === 'string') this.follow(initial);
+    if (typeof initial === 'string' && this.takesLengths) this.follow(initial);
+  }
+
+  /** Whether a string given to this parameter is a note length (a number parameter with `sync`), not a choice. */
+  private get takesLengths(): boolean {
+    return this.meta.kind === 'number' && this.meta.sync === true;
   }
 
   /** The note length this parameter follows, or null. */
@@ -194,7 +199,7 @@ export class ParamImpl {
     const next = this.coerce(value);
     this.checkGlide(glide);
     const previousSynced = this.syncedTo;
-    const nextSynced = typeof value === 'string' ? value : null;
+    const nextSynced = typeof value === 'string' && this.takesLengths ? value : null;
     if (glide !== undefined && glide > 0 && this.applyGlide(next, at, glide, nextSynced)) return;
     const previous = this.base;
     this.follow(nextSynced);

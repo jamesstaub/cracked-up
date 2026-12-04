@@ -1,6 +1,6 @@
 import { createEngine } from '../../src';
 import type { Engine } from '../../src';
-import { SAMPLE_RATE } from '../core/setup';
+import { SAMPLE_RATE, hardEdgedSampler } from '../core/setup';
 
 /** Magnitude of one frequency in a mono signal (a single-bin DFT), scaled so a sine of amplitude A reads A. */
 export function goertzel(data: Float32Array, frequency: number, sampleRate = SAMPLE_RATE): number {
@@ -17,7 +17,7 @@ export function goertzel(data: Float32Array, frequency: number, sampleRate = SAM
 /** An offline engine with an explicit random seed. */
 export async function seededEngine(seconds: number, seed: number): Promise<Engine> {
   const context = new OfflineAudioContext(1, Math.round(SAMPLE_RATE * seconds), SAMPLE_RATE);
-  return createEngine({ context, seed });
+  return createEngine({ context, seed, nodes: [hardEdgedSampler] });
 }
 
 /** The first channel of an audio buffer as a plain copy. */

@@ -1,12 +1,29 @@
 import { createEngine } from '../../src';
 import type { Engine } from '../../src';
+import { sampler } from '../../src/nodes';
+import type { NodeDefinition, ParamMetaInput } from '../../src';
+
+/**
+ * A sampler whose voices have hard edges, as they were before voices faded in and out by default.
+ * Most tests use a sampler as a source of clicks and constants whose first and last samples they
+ * read exactly, so the engines made here register this one; the tests of the fades themselves
+ * (test/core/sampler-fades.test.ts) use the library's own.
+ */
+export const hardEdgedSampler: NodeDefinition = {
+  ...sampler,
+  params: {
+    ...sampler.params,
+    fadeIn: { ...(sampler.params['fadeIn'] as object), default: 0 } as ParamMetaInput,
+    fadeOut: { ...(sampler.params['fadeOut'] as object), default: 0 } as ParamMetaInput,
+  },
+};
 
 export const SAMPLE_RATE = 48000;
 
 /** An engine on an offline context of the given length, mono unless asked otherwise. */
 export async function offlineEngine(seconds: number, channels = 1): Promise<Engine> {
   const context = new OfflineAudioContext(channels, Math.round(SAMPLE_RATE * seconds), SAMPLE_RATE);
-  return createEngine({ context });
+  return createEngine({ context, nodes: [hardEdgedSampler] });
 }
 
 /** A mono buffer filled by a function of the sample index and its time in seconds. */

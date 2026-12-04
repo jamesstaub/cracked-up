@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createEngine } from '../../src';
 import type { Engine } from '../../src';
-import { SAMPLE_RATE, makeBuffer } from '../core/setup';
+import { SAMPLE_RATE, hardEdgedSampler, makeBuffer } from '../core/setup';
 
 async function engine(seconds: number): Promise<Engine> {
   const context = new OfflineAudioContext(1, Math.round(SAMPLE_RATE * seconds), SAMPLE_RATE);
-  return createEngine({ context });
+  return createEngine({ context, nodes: [hardEdgedSampler] });
 }
 
 type WithCrusher = { bitcrusher(init?: object): { to(bus: string): unknown } };

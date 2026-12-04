@@ -3,7 +3,7 @@ import { createEngine, defineMacro } from '../../src';
 import type { Engine, MacroDefinition, NodeDefinition } from '../../src';
 import { dbToGain } from '../../src/util';
 import { findOnsets, rms } from '../helpers';
-import { SAMPLE_RATE, click, ones, valueAt } from './setup';
+import { SAMPLE_RATE, click, hardEdgedSampler, ones, valueAt } from './setup';
 
 /** An effect: passes its input through at a level set by `amount`. */
 const fader = defineMacro({
@@ -65,7 +65,7 @@ async function engineWith(
   ...nodes: (NodeDefinition | MacroDefinition)[]
 ): Promise<Engine> {
   const context = new OfflineAudioContext(1, Math.round(SAMPLE_RATE * seconds), SAMPLE_RATE);
-  return createEngine({ context, nodes });
+  return createEngine({ context, nodes: [hardEdgedSampler, ...nodes] });
 }
 
 /** Chain methods and setters for types defined in a test are not in the static type map. */

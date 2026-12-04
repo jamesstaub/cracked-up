@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEngine } from '../../src';
 import type { Engine } from '../../src';
-import { SAMPLE_RATE, makeBuffer, offlineEngine } from '../core/setup';
+import { SAMPLE_RATE, hardEdgedSampler, makeBuffer, offlineEngine } from '../core/setup';
 import { identical, samples } from './util';
 
 /** A buffer whose sample is its own time in seconds: a ramp from 0 up by 1 per second. */
@@ -213,7 +213,7 @@ describe('poll', () => {
 
   it('treats a signal with several channels as their average', async () => {
     const context = new OfflineAudioContext(2, SAMPLE_RATE / 2, SAMPLE_RATE);
-    const engine = await createEngine({ context });
+    const engine = await createEngine({ context, nodes: [hardEdgedSampler] });
     const stereo = new AudioBuffer({
       length: SAMPLE_RATE / 2,
       numberOfChannels: 2,
@@ -428,7 +428,7 @@ describe('poll', () => {
     const context = new AudioContext();
     try {
       await context.resume();
-      const engine = await createEngine({ context });
+      const engine = await createEngine({ context, nodes: [hardEdgedSampler] });
       engine.chain().lfo({ id: 'l', frequency: 2 }).poll({ id: 'p', interval: 20 });
       const readings = collect(engine);
       expect(engine.transport.state).toBe('stopped');

@@ -72,6 +72,18 @@ export interface SamplerParams {
   loopEnd: number;
   reverse: boolean;
   /**
+   * Seconds a voice takes to fade in when it starts, and to fade out before it ends (the end of its
+   * region, `duration`, a loop switched off) or from the moment it is cut off (a new trigger that
+   * chokes it, `release()`, the voice limit, a stop). Default 0.002 and 0.005, enough to stop
+   * clicks and not enough to hear as an envelope; 0 is a hard edge. Each is shortened to half the
+   * voice's length when the voice is shorter than the two together. Read when a voice is triggered
+   * (and per trigger).
+   */
+  fadeIn: number;
+  fadeOut: number;
+  /** The curve of both fades: 'linear', or 'hann' (a raised cosine, a smoother window for short grains). */
+  fadeShape: 'linear' | 'hann';
+  /**
    * Which slice a trigger plays, counting from 1 (wrapping past the last); 0, the default, plays the
    * region. A trigger's own `slice` (counting from 0) wins.
    */

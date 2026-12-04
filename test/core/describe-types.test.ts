@@ -8,7 +8,7 @@ import {
 } from '../../src';
 import { catalogFromEngine, catalogFromNodes } from '../../src/editor';
 import { builtinNodes } from '../../src/nodes';
-import { SAMPLE_RATE, offlineEngine } from './setup';
+import { SAMPLE_RATE } from './setup';
 
 const tremolo = defineMacro({
   type: 'tremolo',
@@ -53,7 +53,7 @@ const dc = defineNode({
 
 describe('describing node types without an engine', () => {
   it('reports the built-ins exactly as an engine registry does, field by field', async () => {
-    const engine = await offlineEngine(0.01);
+    const engine = await createEngine({ context: new OfflineAudioContext(1, 480, SAMPLE_RATE) });
     const fromEngine = engine.registry.list();
     const described = describeNodeTypes();
     expect(described.map((info) => info.type)).toEqual(fromEngine.map((info) => info.type));
@@ -84,7 +84,11 @@ describe('describing node types without an engine', () => {
   it('gives the editor the catalog an engine would', async () => {
     const context = new OfflineAudioContext(1, 128, SAMPLE_RATE);
     const engine = await createEngine({ context, nodes: [tremolo] });
-    expect(catalogFromNodes().types).toEqual((await offlineEngine(0.01)).registry.list());
+    expect(catalogFromNodes().types).toEqual(
+      (
+        await createEngine({ context: new OfflineAudioContext(1, 480, SAMPLE_RATE) })
+      ).registry.list(),
+    );
     const catalog = catalogFromNodes([...builtinNodes, tremolo], { buses: ['drums'] });
     expect(catalog.types).toEqual(catalogFromEngine(engine).types);
     expect(catalog.buses).toEqual(['drums']);

@@ -2051,7 +2051,7 @@ const file = new Blob([encodeWav(mix, { bitDepth: 24 })], { type: 'audio/wav' })
           recording or render.
         </p>
 
-        <h2 id="poll">Reading a signal: <code>poll</code></h2>
+        <h2 id="poll">Reading a signal: <code>poll</code> (experimental)</h2>
         <p>
           A <code>poll</code> node reads the signal passing through it at a fixed rate and hands the
           readings to your code as ordinary events, like Max's <code>snapshot~</code>. The signal

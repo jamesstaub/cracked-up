@@ -12,7 +12,8 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
 
 ### Added
 
-- **`poll`: read a signal from script code.** Like Max's `snapshot~`. A pass-through node that
+- **`poll` (experimental): read a signal from script code.** Its API may change in a later release, and a
+  step callback does not see its readings in an offline render yet. Like Max's `snapshot~`. A pass-through node that
   reads the signal at a fixed rate: `node.on('value', (value, time) => ...)` for each reading (`time`
   is the audio-clock time of the sample) and `node.value` for the latest. `interval` is in
   milliseconds (5 at the least, 50 by default) or a note length such as `'1/16'` that follows the

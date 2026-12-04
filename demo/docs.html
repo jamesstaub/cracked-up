@@ -1978,6 +1978,74 @@ const file = new Blob([encodeWav(mix, { bitDepth: 24 })], { type: 'audio/wav' })
           recording or render.
         </p>
 
+        <h2 id="poll">Reading a signal: <code>poll</code></h2>
+        <p>
+          A <code>poll</code> node reads the signal passing through it at a fixed rate and hands the
+          readings to your code as ordinary events, like Max's <code>snapshot~</code>. The signal
+          carries on unchanged, so a poll can sit anywhere in a chain, or at the end of one. It is
+          named <code>poll</code> because a saved set of control values is already a snapshot.
+        </p>
+        <ul>
+          <li>
+            <code>node.on('value', (value, time) =&gt; ...)</code> is called for each reading.
+            <code>time</code> is the audio-clock time the value is of, so it is already in the past
+            when your code runs. It returns a function that removes the listener.
+          </li>
+          <li>
+            <code>node.value</code> is the latest reading (0 before the first), for code that reads
+            it on its own schedule: an animation frame, or a sequence step.
+          </li>
+          <li>
+            <code>interval</code> is in milliseconds (5 at the least, 50 by default) or a note
+            length such as <code>'1/16'</code> that follows the tempo. <code>mode</code> is
+            <code>'last'</code> (the sample at that moment), <code>'peak'</code> or
+            <code>'rms'</code> (the largest size, or the loudness, since the previous reading).
+            <code>active: false</code> stops the readings.
+          </li>
+          <li>
+            A signal with several channels is read as the average of its channels. A value that is
+            not a finite number (NaN, infinity) is read as 0. It keeps reading while audio runs,
+            with the transport stopped too.
+          </li>
+        </ul>
+        <p>To make something on the page follow an lfo, put the poll in the lfo's path:</p>
+        <pre><code>__().sampler({ id: 'hit', buffer: 'kick' }).lowpass({ id: 'tone', frequency: 900 }).to('main');
+__().lfo({ id: 'sweep', frequency: '1/2', depth: 700 })
+  .poll({ id: 'watch', interval: 40 })
+  .modulate('#tone', 'frequency');
+
+__('#watch').first().on('value', (value, time) =&gt; {
+  const bar = document.querySelector('#bar');
+  if (bar instanceof HTMLElement) bar.style.width = 50 + value / 14 + '%';
+});
+__.transport.every('1/4', () =&gt; __('#hit').trigger());</code></pre>
+        <p>
+          That is also how to watch what drives a parameter: poll the modulator chain that feeds it,
+          as above. (There is no separate way to read a parameter's computed value;
+          <code>param.value</code> is its base value without the modulation.) An envelope follower
+          needs no node of its own: a signal sent into a gain node's own <code>gain</code> parameter
+          squares it, and a lowpass after that smooths it. Read it in a step to let the sound change
+          the sequence:
+        </p>
+        <pre><code>const hats = __().sampler({ id: 'hat', buffer: 'hat' });
+hats.gain({ id: 'square', gain: 0 }).lowpass(15).poll({ id: 'env', interval: '1/32' });
+hats.modulate('#square', 'gain');
+hats.gain(0.3).to('main');
+__().polysynth({ id: 'lead', release: 0.1 }).gain(0.3).to('main');
+
+__.transport.every('1/16', () =&gt; __('#hat').trigger());
+__.transport.sequence('follow', { steps: 8, step: '1/8' }, () =&gt; {
+  const level = __('#env').first().value;
+  __('#lead').trigger({ pitch: 60 + Math.round(level * 24), duration: 0.1 });
+});</code></pre>
+        <p>
+          Listeners added while code runs inside <code>build</code> belong to that run: running the
+          code again replaces them, so listeners never add up. In an offline render,
+          <code>engine.render()</code> waits until every reading has been delivered. In a sandboxed
+          script, <code>node.on('value')</code> works too: the host sends readings in batches, at
+          most 50 batches a second of 64 readings, dropping the oldest if more arrive.
+        </p>
+
         <h2 id="midi">MIDI</h2>
         <p>
           MIDI lives in its own part of the library, <code>cracked-up/midi</code>, and belongs to

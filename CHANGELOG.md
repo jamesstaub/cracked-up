@@ -10,6 +10,26 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
 
 ## [Unreleased]
 
+### Added
+
+- **`poll`: read a signal from script code.** Like Max's `snapshot~`. A pass-through node that
+  reads the signal at a fixed rate: `node.on('value', (value, time) => ...)` for each reading (`time`
+  is the audio-clock time of the sample) and `node.value` for the latest. `interval` is in
+  milliseconds (5 at the least, 50 by default) or a note length such as `'1/16'` that follows the
+  tempo; `mode` is `'last'`, `'peak'` or `'rms'`; `active: false` stops it. Use it to make a page
+  element follow an lfo, to read an envelope follower made from a squared signal and a lowpass, or to
+  watch what drives a parameter by polling the modulator chain that feeds it. It works at the end of
+  a chain, keeps reading while audio runs, and is bit-exact. `engine.render()` waits until every
+  reading of an offline render has been delivered. Sandboxed scripts can listen too (the host
+  batches and caps the readings).
+- A chained modulator can feed a node's input instead of one of its parameters: a node type with
+  `takesSignal: true` (`poll` has it) gets `__().lfo().poll()`. `syncAs: 'ms'` for a parameter that
+  is a note length in milliseconds. `node.on('value')`, `node.value`, and `BuildContext.emitValue`
+  and `whenRendered` for node types that read signals. Listeners added to a node during a `build()`
+  are replaced by the next build.
+- `POLL` in `cracked-up/worklets`. The name `poll` is chosen in one place, `type: 'poll'` in
+  `src/nodes/poll.ts`.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

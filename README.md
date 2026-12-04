@@ -36,7 +36,7 @@ with it: old Cracked code will not run unchanged.
 - **Parameters with metadata**, so a host can build controls, and so values can be ramped,
   offset and modulated, and can follow a fader without clicks (`set` with `glide`).
 - **Node types**: oscillators, a sampler with slices, filters, delays, distortion, envelopes,
-  modulators, two synths, a recorder, a looper, live input, a multiband compressor and a tape delay.
+  modulators, two synths, a recorder, a looper, a `poll` that reads a signal for your code, live input, a multiband compressor and a tape delay.
   Define your own with `defineNode` and `defineMacro`.
 - **Offline rendering.** The same code renders faster than real time, which is also how the library
   is tested, and how stems and WAV files are made.

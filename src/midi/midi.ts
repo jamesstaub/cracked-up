@@ -44,6 +44,13 @@ export interface MidiAccessLike {
 export interface MidiTiming {
   toAudioTime(milliseconds: number): number;
   toMilliseconds(audioTime: number): number;
+  /**
+   * Optional. The audio time of millisecond 0 in seconds (what `toAudioTime(0)` gives), or null while
+   * that is not yet known well, as in a context's first moments, before the device has reported where
+   * its output is. A clock follower re-aligns the transport when this changes, so a conversion that
+   * settles later (or a device that changes) does not leave it off by the difference.
+   */
+  origin?(): number | null;
 }
 
 export interface MidiOptions {
@@ -206,16 +213,22 @@ const describePort = (port: {
 });
 
 function defaultTiming(context: BaseAudioContext): MidiTiming {
-  /** A matching pair of readings from the two clocks. */
+  const live = context as AudioContext;
+  /**
+   * The audio that is leaving the speakers (heard) at a moment, and when that moment is: a pairing of
+   * the two clocks that accounts for output latency, so MIDI lines up with what is heard rather than
+   * with what has been computed. A device reports nothing (zeros) for the first tens of milliseconds
+   * of a context, so the last report is kept, and null means none has been seen yet.
+   */
+  let heard: { audio: number; milliseconds: number } | null = null;
   const reference = (): { audio: number; milliseconds: number } => {
-    const live = context as AudioContext;
-    // The audio that is leaving the speakers now, and when "now" is. This accounts for output
-    // latency, so MIDI lines up with what is heard rather than with what has been computed.
     const stamp = typeof live.getOutputTimestamp === 'function' ? live.getOutputTimestamp() : null;
     if (stamp && stamp.performanceTime && stamp.contextTime) {
-      return { audio: stamp.contextTime, milliseconds: stamp.performanceTime };
+      heard = { audio: stamp.contextTime, milliseconds: stamp.performanceTime };
     }
-    return { audio: context.currentTime, milliseconds: performance.now() };
+    // Before any report: what has been computed, which is ahead of what is heard by the output
+    // latency (unknown here), so off from it by that much.
+    return heard ?? { audio: context.currentTime, milliseconds: performance.now() };
   };
   return {
     toAudioTime(milliseconds) {
@@ -225,6 +238,10 @@ function defaultTiming(context: BaseAudioContext): MidiTiming {
     toMilliseconds(audioTime) {
       const now = reference();
       return now.milliseconds + (audioTime - now.audio) * 1000;
+    },
+    origin() {
+      reference();
+      return heard === null ? null : heard.audio - heard.milliseconds / 1000;
     },
   };
 }
@@ -729,8 +746,23 @@ export function createMidi(
         followOptions,
       );
       const filter: MidiFilter = input === undefined ? {} : { input };
+      // Pulse times are converted with a pairing of the audio and MIDI clocks. If that pairing moves
+      // (it is first known, it is corrected as the device settles, the output device changes), the
+      // pulses move with it, and the transport must move with them rather than stay off by the step.
+      let origin = timing.origin?.() ?? null;
       const offs = [
-        on('clock', (event: MidiEvent<'clock'>) => follower.pulse(event.time), filter),
+        on(
+          'clock',
+          (event: MidiEvent<'clock'>) => {
+            const now = timing.origin?.() ?? null;
+            if (now !== null && (origin === null || Math.abs(now - origin) > 0.002)) {
+              follower.realign();
+            }
+            if (now !== null) origin = now;
+            follower.pulse(event.time);
+          },
+          filter,
+        ),
         on('start', () => follower.start(), filter),
         on('continue', () => follower.continue(), filter),
         on('stop', (event: MidiEvent<'stop'>) => follower.stop(event.time), filter),

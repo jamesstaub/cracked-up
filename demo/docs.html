@@ -2201,6 +2201,12 @@ follow.stop();   // go back to the transport's own tempo</code></pre>
           latency, so a drum machine and the page's own sound line up at the speakers.
         </p>
         <p>
+          In time means heard in time: the transport's sound leaves the speakers together with the
+          incoming clock's beat, so the output latency is not part of <code>follow.error</code>. If
+          the output moves (a device reports late, or the output is changed), the transport is put
+          onto the clock at once.
+        </p>
+        <p>
           How tight is it? With a pretend clock whose pulses each arrive up to 1.5 milliseconds
           early or late, the transport stays within 2 milliseconds of it at 70, 120 and 174 bpm, and
           comes back onto the clock after a tempo change. That has been measured with simulated and

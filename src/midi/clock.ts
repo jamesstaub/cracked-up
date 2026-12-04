@@ -47,6 +47,8 @@ export class ClockFollower {
   private count = 0;
   /** Set by `start` and `continue`: the next pulse starts the transport. */
   private pending: { from: number | undefined } | null = null;
+  /** Set by `realign`: the next pulse puts the transport on the count whatever the gap. */
+  private realigning = false;
   private readonly pull: number;
   private readonly window: number;
 
@@ -66,6 +68,17 @@ export class ClockFollower {
   /** MIDI Continue: play on from where it stopped, beginning on the next pulse. */
   continue(): void {
     this.pending = { from: undefined };
+  }
+
+  /**
+   * The times pulses are given in have moved against the transport's (the conversion to audio time was
+   * corrected): the next pulse puts the transport on the count at once instead of closing the gap a
+   * little each beat. Pulse times from before the move are not comparable with those after it, so
+   * the tempo is measured afresh (the last one stays in use until it is).
+   */
+  realign(): void {
+    this.realigning = true;
+    this.times = [];
   }
 
   /** MIDI Stop. The position is kept, so a Continue can resume. */
@@ -107,6 +120,7 @@ export class ClockFollower {
       }
       this.count = 0;
       this.error = 0;
+      this.realigning = false;
       return;
     }
 
@@ -115,6 +129,7 @@ export class ClockFollower {
     if (this.bpm === null) return;
     if (this.target.state !== 'started') {
       // Not playing: just keep the tempo ready.
+      this.realigning = false;
       this.target.drive(this.bpm);
       return;
     }
@@ -130,7 +145,8 @@ export class ClockFollower {
 
     const expected = this.origin + this.count / PULSES_PER_BEAT;
     const gap = expected - this.target.toBeats(time);
-    if (Math.abs(gap) > JUMP) {
+    if (Math.abs(gap) > JUMP || this.realigning) {
+      this.realigning = false;
       this.target.seek(Math.max(0, expected));
       this.target.drive(this.bpm);
       this.error = 0;

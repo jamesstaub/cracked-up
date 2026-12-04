@@ -48,6 +48,17 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
 - A parameter with named choices (`poll`'s `mode`, the sampler's `fadeShape`) was treated as
   following the tempo when given a string, and so showed up under `synced` in `describe()`. Only a
   number parameter with `sync` does that.
+- **`midi.follow` is put right onto the clock when the conversion of MIDI times to audio times
+  steps.** A device reports where its output is only after the first tens of milliseconds of a
+  context (zeros until then, and a few tens of milliseconds off for a while after), and until it
+  does, times were converted with the computed clock, which is ahead of what is heard by the output
+  latency. Pulses after the step were all later or earlier by that much, which the follower took for
+  a phase error and, held to its smoothing, took three or more beats to close (pulses from before
+  and after the step also spoiled the measured tempo). The same happens when the output device
+  changes. The follower now measures the step and puts the transport on the count at once, and
+  restarts its tempo measurement. The last report of the output position is kept when a later one is
+  empty, which also steadies `sendClock` and event times at a context's start. `MidiTiming` has an
+  optional `origin()` for custom conversions.
 
 ## [0.2.0] - 2026-12-04
 

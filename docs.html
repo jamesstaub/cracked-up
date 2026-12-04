@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>cracked-up docs</title>
-    <script type="module" crossorigin src="./assets/docs-BTUtJqdQ.js"></script>
+    <script type="module" crossorigin src="./assets/docs-C3-KV9E_.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
     <link rel="modulepreload" crossorigin href="./assets/sequence-options-D5J3L9uP.js">
     <link rel="modulepreload" crossorigin href="./assets/engine-BRF97XS7.js">
@@ -258,8 +258,8 @@ __.bus('drums').gain.set(0.8);
 
 __().sampler({ id: 'kick', buffer: 'kick' }).to('drums');
 __().sampler({ id: 'snare', buffer: 'snare' }).to('drums');
-__.transport.steps('x.x.', () =&gt; __('#kick').trigger());
-__.transport.steps('..x.', () =&gt; __('#snare').trigger());</code></pre>
+__.transport.steps('x.x.', (i, on) =&gt; on &amp;&amp; __('#kick').trigger());
+__.transport.steps('..x.', (i, on) =&gt; on &amp;&amp; __('#snare').trigger());</code></pre>
         <ol>
           <li><strong>Input.</strong> Everything sent to the bus, mixed.</li>
           <li>
@@ -349,8 +349,8 @@ __.bus('hats').gain.set(0.5);
 
 __().sampler({ id: 'kick', buffer: 'kick' }).to('drums');
 __().sampler({ id: 'hat', buffer: 'hat' }).to('hats');
-__.transport.steps('x...', () =&gt; __('#kick').trigger());
-__.transport.steps('xxxx', () =&gt; __('#hat').trigger());</code></pre>
+__.transport.steps('x...', (i, on) =&gt; on &amp;&amp; __('#kick').trigger());
+__.transport.steps('xxxx', (i, on) =&gt; on &amp;&amp; __('#hat').trigger());</code></pre>
         <p class="heard">
           You hear the kick at 0.8 and the hat at 0.5 &times; 0.8. The hats reach main only through
           drums, so an insert on drums would process them too.
@@ -370,8 +370,8 @@ __.transport.steps('xxxx', () =&gt; __('#hat').trigger());</code></pre>
 
 __().sampler({ id: 'kick', buffer: 'kick' }).to('drums');
 __().sampler({ id: 'snare', buffer: 'snare' }).to('drums');
-__.transport.steps('x.x.', () =&gt; __('#kick').trigger());
-__.transport.steps('..x.', () =&gt; __('#snare').trigger());</code></pre>
+__.transport.steps('x.x.', (i, on) =&gt; on &amp;&amp; __('#kick').trigger());
+__.transport.steps('..x.', (i, on) =&gt; on &amp;&amp; __('#snare').trigger());</code></pre>
         <p class="heard">
           You hear two things added in main: the drums untouched (the heavy line) and the compressed
           copy at half level (the dashed line). Delete the chain and the drums sound exactly as
@@ -419,8 +419,8 @@ drums
 
 __().sampler({ id: 'kick', buffer: 'kick' }).to('drums');
 __().sampler({ id: 'hat', buffer: 'hat' }).to('drums');
-__.transport.steps('x...', () =&gt; __('#kick').trigger());
-__.transport.steps('..x.', () =&gt; __('#hat').trigger());</code></pre>
+__.transport.steps('x...', (i, on) =&gt; on &amp;&amp; __('#kick').trigger());
+__.transport.steps('..x.', (i, on) =&gt; on &amp;&amp; __('#hat').trigger());</code></pre>
         <p class="heard">
           You hear the two chains and nothing else. Take the chains away and there is silence: a bus
           sent nowhere is heard only through chains from it.
@@ -508,8 +508,8 @@ __().sampler({ id: 'hat', buffer: 'hat' }).split(
   (send) =&gt; send.gain({ id: 'hat-send', gain: 0.1 }).to('room'),
 );
 
-__.transport.steps('..x.', () =&gt; __('#snare').trigger());
-__.transport.steps('xxxx', () =&gt; __('#hat').trigger());</code></pre>
+__.transport.steps('..x.', (i, on) =&gt; on &amp;&amp; __('#snare').trigger());
+__.transport.steps('xxxx', (i, on) =&gt; on &amp;&amp; __('#hat').trigger());</code></pre>
         <p>
           <strong>Compressed drums, and a crushed copy underneath.</strong> An insert and a chain
           from the same bus. The copy is taken at the output, after the inserts and the level, so
@@ -524,8 +524,8 @@ __.transport.steps('xxxx', () =&gt; __('#hat').trigger());</code></pre>
 
 __().sampler({ id: 'kick', buffer: 'kick' }).to('drums');
 __().sampler({ id: 'snare', buffer: 'snare' }).to('drums');
-__.transport.steps('x.x.', () =&gt; __('#kick').trigger());
-__.transport.steps('..x.', () =&gt; __('#snare').trigger());</code></pre>
+__.transport.steps('x.x.', (i, on) =&gt; on &amp;&amp; __('#kick').trigger());
+__.transport.steps('..x.', (i, on) =&gt; on &amp;&amp; __('#snare').trigger());</code></pre>
         <p>
           <strong>Recording a group.</strong> A chain from the bus that ends at a recorder captures
           what the bus puts out, inserts and level included. It adds nothing to what you hear,

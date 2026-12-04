@@ -27,8 +27,27 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
   is a note length in milliseconds. `node.on('value')`, `node.value`, and `BuildContext.emitValue`
   and `whenRendered` for node types that read signals. Listeners added to a node during a `build()`
   are replaced by the next build.
+- **Sampler fades.** `fadeIn` (default 0.002 s), `fadeOut` (0.005 s) and `fadeShape` (`'linear'` or
+  `'hann'`) on the sampler and on each trigger: every voice fades in at its start and out before
+  its end (the end of its region at its speed, `duration`, a loop switched off), and a voice that is
+  cut off (a trigger that chokes it, `release()`, the `voices` limit, a stop) fades out from the
+  moment it is cut, from the level it had reached. A loop does not fade at its turns. A fade longer
+  than half the voice is shortened so the two meet. Short overlapping voices make grains. A voice in
+  its fade-out after a cut no longer counts towards `voices` or `activeVoices()`.
 - `POLL` in `cracked-up/worklets`. The name `poll` is chosen in one place, `type: 'poll'` in
   `src/nodes/poll.ts`.
+
+### Changed
+
+- **Sampler voices fade at their edges by default.** Renders differ slightly from 0.2.0 at the first
+  2 ms and the last 5 ms of each voice and at every cut. For the old hard edges, to the sample, set
+  `fadeIn: 0, fadeOut: 0` on the sampler (or on a trigger).
+
+### Fixed
+
+- A parameter with named choices (`poll`'s `mode`, the sampler's `fadeShape`) was treated as
+  following the tempo when given a string, and so showed up under `synced` in `describe()`. Only a
+  number parameter with `sync` does that.
 
 ## [0.2.0] - 2026-12-04
 

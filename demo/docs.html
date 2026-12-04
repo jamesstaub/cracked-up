@@ -1157,6 +1157,79 @@ __.transport.every('1/2', () =&gt; __('#held').trigger({ duration: 0.3 }));</cod
           >.
         </p>
 
+        <h3 id="voice-fades">Fades, and what reaches a voice that is sounding</h3>
+        <p>
+          Every voice fades in over <code>fadeIn</code> (2 ms by default) and out over
+          <code>fadeOut</code> (5 ms), so a region that starts or ends in the middle of a sound, a
+          voice cut by <code>release()</code>, by a trigger that chokes it or by the
+          <code>voices</code> limit, and a stop, do not click. A voice that ends on its own fades
+          out so that the fade finishes where its region ends at its speed, or at its
+          <code>duration</code>, or when a loop is switched off; a voice that is cut off starts to
+          fade at the moment it is cut, and a voice cut while it is still fading in fades out from
+          the level it had reached. A loop does not fade at each turn, only when it ends. A fade
+          longer than half the voice is shortened, so the two meet.
+          <code>fadeIn: 0, fadeOut: 0</code> is the old hard edge, to the sample (and the sampler
+          then makes no extra node per voice). A voice in its fade-out after a cut no longer counts
+          towards the <code>voices</code> limit or <code>activeVoices()</code>, so fades never push
+          the number of voices above the limit for longer than the fade lasts.
+        </p>
+        <p>
+          <code>fadeShape</code> is <code>'linear'</code> or <code>'hann'</code>, a raised cosine,
+          the usual window for short grains. All three can be given to a trigger as well as to the
+          node. What a change reaches:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reaches voices already sounding</th>
+                <th>Read when a voice is triggered</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>speed</code> (except a voice triggered with its own), <code>gain</code>, a
+                  <code>loop</code> switched off
+                </td>
+                <td>
+                  <code>start</code>, <code>end</code>, <code>loop</code>, <code>loopStart</code>,
+                  <code>loopEnd</code>, <code>reverse</code>, <code>slice</code>,
+                  <code>fadeIn</code>, <code>fadeOut</code>, <code>fadeShape</code>, and a trigger's
+                  <code>velocity</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Short overlapping voices make <em>grains</em>. This plays about 40 a second of 20 to 200
+          ms, each with its own start and speed, from a fast sequence that reads a
+          <a href="#poll">poll</a> (an envelope follower on a hat loop) to choose where in the sound
+          each grain starts:
+        </p>
+        <pre><code>// An envelope follower on the loop that plays: its loudness, 0 to 1.
+const hats = __().sampler({ id: 'hat', buffer: 'hat' });
+hats.gain({ id: 'square', gain: 0 }).lowpass(15).poll({ id: 'env', interval: '1/32' });
+hats.modulate('#square', 'gain');
+hats.gain(0.3).to('main');
+__.transport.every('1/8', () =&gt; __('#hat').trigger());
+
+// The grains: choke off so they overlap, voices high enough for the overlap.
+__().sampler({ id: 'grain', buffer: 'snare', choke: false, voices: 24, fadeShape: 'hann' }).gain(0.3).to('main');
+__.transport.sequence('grains', { steps: 1, step: '1/32' }, (ev) =&gt; {
+  const level = __('#env').first().value;
+  const length = 0.02 + level * 0.18;          // louder, longer grains
+  const start = Math.random() * 0.1;
+  __('#grain').trigger({
+    start,
+    end: start + length,
+    speed: 0.75 + Math.random() * 0.75,
+    fadeIn: length / 3,
+    fadeOut: length / 3,
+  });
+});</code></pre>
+
         <h3 id="swap-buffer">Another sound for the same sampler</h3>
         <p>
           <code>setOption('buffer', ...)</code> points a sampler at another sound and leaves the

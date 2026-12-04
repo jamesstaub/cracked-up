@@ -1,6 +1,6 @@
 {
   "name": "cracked-up",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A TypeScript reimagining of \"I Dropped My Phone The Screen Cracked\" by Bill Orcutt: build and sequence Web Audio graphs.",
   "license": "MIT",
   "repository": {

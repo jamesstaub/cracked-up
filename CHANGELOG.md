@@ -10,6 +10,8 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-04
+
 ### Fixed
 
 - **Docs: the bus examples played every drum on every step.** `transport.steps` calls its function

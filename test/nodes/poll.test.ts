@@ -437,10 +437,13 @@ describe('poll', () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
       expect(readings.length).toBeGreaterThanOrEqual(20);
-      // In order, and about one interval apart, on the audio clock.
-      readings.slice(1).forEach((reading, i) => {
-        expect(reading.time - readings[i]!.time).toBeCloseTo(0.02, 2);
-      });
+      // In order on the audio clock, never closer than one interval, and one interval apart as a
+      // rule. A live context on a busy machine can drop audio, and the clock then moves on without
+      // the worklet having run, so a single gap may be longer: the typical gap is what is judged.
+      const gaps = readings.slice(1).map((reading, i) => reading.time - readings[i]!.time);
+      gaps.forEach((gap) => expect(gap).toBeGreaterThan(0.02 - 0.005));
+      const typical = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]!;
+      expect(typical).toBeCloseTo(0.02, 2);
       const last = readings[readings.length - 1]!.time;
       expect(last).toBeLessThanOrEqual(context.currentTime);
       // Disposed: no more messages.

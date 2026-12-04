@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>cracked-up docs</title>
-    <script type="module" crossorigin src="./assets/docs-BzztbYtQ.js"></script>
+    <script type="module" crossorigin src="./assets/docs-DGUlKEZ8.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="./assets/sequence-options-BjOyTZ4F.js">
-    <link rel="modulepreload" crossorigin href="./assets/engine-Cct8MCR2.js">
-    <link rel="modulepreload" crossorigin href="./assets/api-docs-D7ciHfQQ.js">
+    <link rel="modulepreload" crossorigin href="./assets/sequence-options-D4PX2vo9.js">
+    <link rel="modulepreload" crossorigin href="./assets/engine-D0zMjqt9.js">
+    <link rel="modulepreload" crossorigin href="./assets/api-docs-DR75MUEO.js">
     <link rel="modulepreload" crossorigin href="./assets/interaction-CUygnLWq.js">
-    <link rel="modulepreload" crossorigin href="./assets/helper-docs-BBHzLI3H.js">
+    <link rel="modulepreload" crossorigin href="./assets/helper-docs-CF4rR4oj.js">
     <link rel="modulepreload" crossorigin href="./assets/highlight-Df64llIk.js">
     <link rel="stylesheet" crossorigin href="./assets/style-CsCXqhC_.css">
   </head>
@@ -892,6 +892,63 @@ mouseMovement(({ x, y }) =&gt; {
   __('#level').set({ gain: 0.3 * (1 - y) }, { glide: 0.02 });
   __('#filter').frequency(200 + x * 4000, { glide: 0.05 });
 });</code></pre>
+        <h3 id="synced-time">Delay times that follow the tempo</h3>
+        <p>
+          The <code>time</code> of <code>delay</code>, <code>comb</code>, <code>delayline</code> and
+          <code>tapedelay</code> is in seconds, but it also takes a note length in the transport's
+          duration notation: <code>'1/4'</code>, <code>'1/8d'</code> (dotted),
+          <code>'1/8t'</code> (triplet), <code>'1 bar'</code>. Unlike
+          <code>__.transport.seconds('1/8d')</code>, which is a number worked out at the tempo the
+          script ran at, a note length keeps following: when the transport's <code>bpm</code> (or
+          its time signature) changes, the time is worked out again and glides there over 50
+          milliseconds, so nothing clicks. On a <code>tapedelay</code> the repeats swoop in pitch
+          while it moves, as they do for any change of time.
+        </p>
+        <pre
+          data-static
+        ><code>__().sampler({ buffer: 'break' }).delay({ time: '1/8d', feedback: 0.5 }).to('main');
+__('delay').set({ time: '1/4' });    // another length; still follows the tempo
+__('delay').set({ time: 0.3 });      // a number of seconds: no longer follows it
+__.transport.bpm = 90;               // a synced time is worked out again</code></pre>
+        <p>
+          Reading <code>param.value</code> (or <code>describe()</code>'s <code>params</code>) always
+          gives the seconds the time is now. <code>param.synced</code> is the note length it
+          follows, or <code>null</code> for a plain number, and <code>describe()</code> lists these
+          as <code>synced</code> on the node so that <code>apply()</code> and a snapshot keep them.
+          A <code>'change'</code> event carries <code>synced</code> too, and
+          <code>fromTempo: true</code> when only the tempo moved it. A length longer than the node
+          can hold (2 seconds for <code>delay</code> and <code>tapedelay</code>, 0.1 for
+          <code>comb</code>, 5 for <code>delayline</code>) is held at the maximum, with one warning
+          in the console. A note length that is not one the transport knows is refused, as a number
+          that is not a number would be. A <code>ramp</code> to a number, like <code>set</code> with
+          one, stops it following. A time signature change is followed too, which matters for
+          <code>'1 bar'</code>.
+        </p>
+        <p id="synced-rate">
+          <strong>An lfo's rate follows the tempo too.</strong> The <code>frequency</code> of an
+          <code>lfo</code> (and the <code>lfoRate</code> of <code>monosynth</code> and
+          <code>polysynth</code>) takes a note length that is the time of <em>one cycle</em>:
+          <code>__().lfo({ frequency: '1/4' })</code> makes one cycle per quarter note, which is 2
+          Hz at 120 bpm and 1 Hz at 60. It is worked out again when the tempo or the time signature
+          changes, and works in options, <code>set()</code>, <code>param.set('1 bar')</code>, a
+          snapshot and a sandbox, as a delay's time does. Here <code>param.value</code> is in Hz, 1
+          divided by the seconds the length lasts, while <code>param.synced</code> is the length. A
+          number, <code>reset()</code> or a <code>ramp</code> stops it following.
+        </p>
+        <pre
+          data-static
+        ><code>__().lfo({ frequency: '1/4' }).lowpass({ frequency: 800, depth: 600 }).to('main');
+__('lfo').set({ frequency: '1 bar' });   // one cycle a bar
+__.transport.bpm = 90;                   // the rate is worked out again</code></pre>
+        <p>
+          The rate is held between the lfo's limits of 0.01 and 50 Hz, with one console warning: '4
+          bars' at 60 bpm is 16 seconds, 0.0625 Hz, which fits, but a length over 100 seconds (such
+          as '100 bars' at 60 bpm) is held at 0.01 Hz and '1/256' at 60 bpm (64 Hz) is held at 50
+          Hz. Following the tempo only keeps the <em>rate</em>: the wave runs freely, and its phase
+          is not locked to the bar or the beat, so it does not restart on the downbeat. A tempo
+          change glides the rate over 50 milliseconds without restarting the wave, so the phase
+          carries on from where it was.
+        </p>
         <p>
           About 20 milliseconds is enough to remove the crackle and too short to feel as lag. The
           parameter's <code>value</code> is the target straight away, and <code>change</code> fires
@@ -1353,7 +1410,7 @@ __().sampler({ id: 'break', buffer: 'break' }).to('drums');
 // A second player of the same break, heard only as echoes: a "delay throw".
 __().sampler({ id: 'throw', buffer: 'break' })
   .highpass(600)
-  .delay({ time: __.transport.seconds('1/8d'), feedback: 0.6, mix: 1 })
+  .delay({ time: '1/8d', feedback: 0.6, mix: 1 })
   .gain(0.5)
   .to('main');
 

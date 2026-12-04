@@ -190,15 +190,20 @@ var e={gain:{parts:[{file:`src/nodes/basic.ts`,line:5,endLine:24,code:`export co
       },
     };
   },
-});`}],native:[]},delay:{parts:[{file:`src/nodes/delays.ts`,line:94,endLine:102,code:`export const delay = echo('delay', {
+});`}],native:[]},delay:{parts:[{file:`src/nodes/delays.ts`,line:95,endLine:108,code:`export const delay = echo('delay', {
   description:
     'An echo: the sound repeats after a set time, and each repeat is quieter (and, with the cutoff turned down, duller) than the last.',
-  time: { default: 0.25, min: 0.001, description: 'Time between echoes, in seconds.' },
+  time: {
+    default: 0.25,
+    min: 0.001,
+    description:
+      "Time between echoes, in seconds, or a note length such as '1/8d' that follows the tempo (at most 2 seconds; a longer one is held there).",
+  },
   timeMax: 2,
   feedback: { default: 0.4, max: 0.95 },
   cutoff: 20000,
   mix: 0.5,
-});`},{label:`echo(), which builds it`,file:`src/nodes/delays.ts`,line:15,endLine:92,code:`function echo<K extends string>(type: K, spec: EchoSpec): NodeDefinition<K> {
+});`},{label:`echo(), which builds it`,file:`src/nodes/delays.ts`,line:15,endLine:93,code:`function echo<K extends string>(type: K, spec: EchoSpec): NodeDefinition<K> {
   const params: Record<string, ParamMetaInput> = {
     time: {
       default: spec.time.default,
@@ -206,6 +211,7 @@ var e={gain:{parts:[{file:`src/nodes/basic.ts`,line:5,endLine:24,code:`export co
       max: spec.timeMax,
       unit: 'seconds',
       curve: 'exp',
+      sync: true,
       description: spec.time.description,
     },
     feedback: {
@@ -275,20 +281,20 @@ var e={gain:{parts:[{file:`src/nodes/basic.ts`,line:5,endLine:24,code:`export co
       };
     },
   });
-}`}],native:[`GainNode`,`DelayNode`,`BiquadFilterNode`]},comb:{parts:[{file:`src/nodes/delays.ts`,line:104,endLine:117,code:`export const comb = echo('comb', {
+}`}],native:[`GainNode`,`DelayNode`,`BiquadFilterNode`]},comb:{parts:[{file:`src/nodes/delays.ts`,line:110,endLine:123,code:`export const comb = echo('comb', {
   description:
     'A very short echo that repeats so fast it blurs into a pitched ring: the sound is coloured with a note whose pitch is 1 divided by the time. Good for metallic or plucked-string tones.',
   time: {
     default: 0.027,
     min: 0.0005,
     description:
-      'Time between repeats, in seconds. The ring is at 1 divided by this many Hz. Browsers cannot loop a delay shorter than about 0.003 seconds, so shorter settings behave as 0.003.',
+      'Time between repeats, in seconds, or a note length that follows the tempo. The ring is at 1 divided by this many Hz. Browsers cannot loop a delay shorter than about 0.003 seconds, so shorter settings behave as 0.003.',
   },
   timeMax: 0.1,
   feedback: { default: 0.84, max: 0.98 },
   cutoff: 3000,
   mix: 1,
-});`},{label:`echo(), which builds it`,file:`src/nodes/delays.ts`,line:15,endLine:92,code:`function echo<K extends string>(type: K, spec: EchoSpec): NodeDefinition<K> {
+});`},{label:`echo(), which builds it`,file:`src/nodes/delays.ts`,line:15,endLine:93,code:`function echo<K extends string>(type: K, spec: EchoSpec): NodeDefinition<K> {
   const params: Record<string, ParamMetaInput> = {
     time: {
       default: spec.time.default,
@@ -296,6 +302,7 @@ var e={gain:{parts:[{file:`src/nodes/basic.ts`,line:5,endLine:24,code:`export co
       max: spec.timeMax,
       unit: 'seconds',
       curve: 'exp',
+      sync: true,
       description: spec.time.description,
     },
     feedback: {
@@ -365,7 +372,7 @@ var e={gain:{parts:[{file:`src/nodes/basic.ts`,line:5,endLine:24,code:`export co
       };
     },
   });
-}`}],native:[`GainNode`,`DelayNode`,`BiquadFilterNode`]},delayline:{parts:[{file:`src/nodes/delays.ts`,line:119,endLine:156,code:`export const delayline = defineNode({
+}`}],native:[`GainNode`,`DelayNode`,`BiquadFilterNode`]},delayline:{parts:[{file:`src/nodes/delays.ts`,line:125,endLine:163,code:`export const delayline = defineNode({
   type: 'delayline',
   category: 'delay',
   description:
@@ -377,8 +384,9 @@ var e={gain:{parts:[{file:`src/nodes/basic.ts`,line:5,endLine:24,code:`export co
       max: 5,
       unit: 'seconds',
       curve: 'exp',
+      sync: true,
       description:
-        'How late the sound comes out, in seconds. While the time is moving, the pitch of the sound inside bends: down as it lengthens, up as it shortens.',
+        "How late the sound comes out, in seconds, or a note length such as '1/8d' that follows the tempo. While the time is moving, the pitch of the sound inside bends: down as it lengthens, up as it shortens.",
     },
   },
   shorthand: 'time',
@@ -967,7 +975,7 @@ export const smooth = defineNode({
     );
     return { input: node, output: node, params: {} };
   },
-});`}],native:[]},lfo:{parts:[{file:`src/nodes/modulators.ts`,line:19,endLine:60,code:`export const lfo = defineNode({
+});`}],native:[]},lfo:{parts:[{file:`src/nodes/modulators.ts`,line:19,endLine:63,code:`export const lfo = defineNode({
   type: 'lfo',
   category: 'modulator',
   description:
@@ -979,7 +987,10 @@ export const smooth = defineNode({
       max: 50,
       unit: 'hz',
       curve: 'log',
-      description: 'How many times per second the wave repeats.',
+      sync: true,
+      syncAs: 'period',
+      description:
+        "How many times per second the wave repeats, or a note length such as '1/4' that is the time of one cycle (one cycle per quarter note) and follows the tempo. It keeps its own pace, not the bar's: its phase is not locked to the beat. From 0.01 to 50 Hz, so a longer or shorter length is held at the nearest.",
     },
     depth: depthParam,
   },
@@ -1008,7 +1019,7 @@ export const smooth = defineNode({
       },
     };
   },
-});`}],native:[`OscillatorNode`,`GainNode`]},stepper:{parts:[{file:`src/nodes/modulators.ts`,line:62,endLine:106,code:`export const stepper = defineNode({
+});`}],native:[`OscillatorNode`,`GainNode`]},stepper:{parts:[{file:`src/nodes/modulators.ts`,line:65,endLine:109,code:`export const stepper = defineNode({
   type: 'stepper',
   category: 'modulator',
   description:
@@ -1924,7 +1935,7 @@ export const smooth = defineNode({
       },
     };
   },
-});`}],native:[`GainNode`,`ConvolverNode`]},sampler:{parts:[{file:`src/nodes/sampler.ts`,line:93,endLine:369,code:`/**
+});`}],native:[`GainNode`,`ConvolverNode`]},sampler:{parts:[{file:`src/nodes/sampler.ts`,line:132,endLine:506,code:`/**
  * Plays a buffer. Every trigger starts a new one-shot voice, so there is nothing to stop or rewind
  * between hits, and voices clean up after themselves when they end.
  */
@@ -1932,34 +1943,43 @@ export const sampler = defineNode({
   type: 'sampler',
   category: 'source',
   description:
-    'Plays a recorded sound each time it is triggered. Every trigger starts a new voice, so nothing needs stopping or rewinding between hits. Silent until it has a buffer.',
+    'Plays a recorded sound each time it is triggered. Every trigger starts a new voice, so nothing needs stopping or rewinding between hits. Silent until it has a buffer. A voice takes start, end, loop, loopStart, loopEnd, reverse and slice as they are when it is triggered; only speed, gain and a loop switched off reach voices already sounding.',
   options: {
     buffer: {
       type: 'string | AudioBuffer | BufferRef',
       description:
-        'The sound to play. A string is looked up in engine.buffers by name; if nothing has that name it is loaded as a URL. It can be changed later with setOption: voices already sounding finish on the sound they started with, and the next trigger plays the new one.',
+        'The sound to play. A string is looked up in engine.buffers by name; if nothing has that name it is loaded as a URL. It can be changed later with setOption: voices already sounding finish on the sound they started with (a looping one that is switched off plays out on it), and triggers from then on play the new one.',
       live: true,
     },
     choke: {
       type: 'boolean',
       default: 'true',
       description:
-        'A new trigger cuts off voices that are still sounding. Turn off to let hits overlap.',
+        'A new trigger cuts off voices that are still sounding, looping ones too, at the trigger time. Turn off to let hits overlap.',
     },
     voices: {
       type: 'number',
       default: '16',
       description:
-        'Most voices sounding at once when choke is off. The oldest is cut to make room.',
+        'Most voices sounding at once when choke is off (node.maxVoices; node.activeVoices() counts them). A trigger that would be one more cuts off the voice that started first, at the trigger time and without a fade; voices that have already ended or been stopped by then do not count.',
     },
   },
   triggerOptions: {
+    speed: {
+      type: 'number',
+      description:
+        'Playback rate of this voice only, as the speed parameter (2 is an octave up). The voice keeps it: later changes of the speed parameter pass it by. Any other numeric parameter (start, end, loopStart, loopEnd, slice, as well as speed) and loop and reverse may be given per trigger in the same way, and win over the parameter for that voice.',
+    },
     slice: {
       type: 'number',
       description:
         "Plays one slice of the buffer by index, using the buffer's slice boundaries. Wraps past the last slice.",
     },
-    duration: { type: 'seconds', description: 'Stops the voice after this long.' },
+    duration: {
+      type: 'seconds',
+      description:
+        'Stops the voice after this long, a looping one too, however its loop or speed change meanwhile.',
+    },
     velocity: { type: 'number', default: '1', description: 'Level of this voice.' },
   },
   params: {
@@ -1971,7 +1991,7 @@ export const sampler = defineNode({
       curve: 'log',
       rate: 'control',
       description:
-        'Playback rate. 2 is twice as fast and an octave up; 0.5 is half speed, an octave down.',
+        'Playback rate. 2 is twice as fast and an octave up; 0.5 is half speed, an octave down. A change reaches every voice already sounding, at the 128-frame block at or after its time (a jump, not a glide), except one triggered with a speed of its own.',
     },
     start: {
       default: 0,
@@ -1980,7 +2000,7 @@ export const sampler = defineNode({
       unit: 'seconds',
       rate: 'control',
       description:
-        "Where in the buffer playback begins. The sound's own length is the real upper limit.",
+        "Where in the buffer playback begins. The sound's own length is the real upper limit. Read when a voice is triggered: a voice sounding keeps its start.",
     },
     end: {
       default: 0,
@@ -1988,12 +2008,13 @@ export const sampler = defineNode({
       max: 60,
       unit: 'seconds',
       rate: 'control',
-      description: 'Where playback stops. At or before start means the end of the buffer.',
+      description:
+        'Where playback stops. At or before start means the end of the buffer. Read when a voice is triggered: a voice sounding keeps its end.',
     },
     loop: {
       default: false,
       description:
-        'Repeats until released: the whole region, or the part of it between loopStart and loopEnd.',
+        'Repeats until released: the whole region, or the part of it between loopStart and loopEnd. Read when a voice is triggered. Switched off, every looping voice already sounding plays on from where it is to the end of its region (end, or the end of the buffer) and stops, neither cut off nor looping on. Switched on, only the triggers after it loop: a voice already playing once plays out. release(), duration, choke and stopAll stop a looping voice at any time.',
     },
     loopStart: {
       default: 0,
@@ -2002,7 +2023,7 @@ export const sampler = defineNode({
       unit: 'seconds',
       rate: 'control',
       description:
-        'With loop on, where in the buffer each repeat begins. Playback still begins at start. Kept inside the region.',
+        'With loop on, where in the buffer each repeat begins. Playback still begins at start. Kept inside the region. Read when a voice is triggered: moving it does not move the loop of a voice already sounding.',
     },
     loopEnd: {
       default: 0,
@@ -2011,9 +2032,13 @@ export const sampler = defineNode({
       unit: 'seconds',
       rate: 'control',
       description:
-        'With loop on, where in the buffer playback jumps back to loopStart. At or before loopStart means the whole region repeats.',
+        'With loop on, where in the buffer playback jumps back to loopStart. At or before loopStart means the whole region repeats; past the region it is kept inside it. Read when a voice is triggered.',
     },
-    reverse: { default: false, description: 'Plays the region backwards.' },
+    reverse: {
+      default: false,
+      description:
+        'Plays the region backwards. Read when a voice is triggered: a voice sounding keeps its direction.',
+    },
     slice: {
       default: 0,
       min: 0,
@@ -2022,9 +2047,16 @@ export const sampler = defineNode({
       unit: 'none',
       rate: 'control',
       description:
-        "Which slice a trigger plays, counting from 1, by the buffer's slice boundaries (wrapping past the last). 0 plays the region from start to end. Set it on each step to play a loop's slices in a new order. A trigger's own slice option (counting from 0) wins.",
+        "Which slice a trigger plays, counting from 1, by the buffer's slice boundaries (wrapping past the last). 0 plays the region from start to end. Set it on each step to play a loop's slices in a new order. A trigger's own slice option (counting from 0) wins. Read when a voice is triggered.",
     },
-    gain: { default: 1, min: 0, max: 2, unit: 'gain', description: 'Output level.' },
+    gain: {
+      default: 1,
+      min: 0,
+      max: 2,
+      unit: 'gain',
+      description:
+        'Output level of the whole sampler: it follows at once for voices already sounding.',
+    },
   },
   triggerable: true,
   build(context, init) {
@@ -2045,6 +2077,46 @@ export const sampler = defineNode({
       return sounds[index]!;
     };
 
+    /**
+     * Hands a looping voice on to a source that plays the rest of its region once, from the audio
+     * time \`at\`. A source's \`loop\` cannot be scheduled, so the loop is not switched off on the
+     * source itself: it would end at the wrong time for a change ahead of now.
+     */
+    const endLoop = (voice: Voice, at: number) => {
+      const time = Math.max(at, voice.startTime);
+      if (time >= voice.stopTime || time >= voice.loopOffAt) return;
+      const previous = voice.parts[voice.parts.length - 1]!;
+      const place = wrapped(voice, voice.from + playedBetween(voice, voice.startTime, time));
+      const rest = voice.from + voice.length - place;
+      previous.end = time;
+      previous.source.stop(Math.min(time, voice.stopTime));
+      voice.loopOffAt = time;
+      const source = new AudioBufferSourceNode(context.audio, {
+        buffer: previous.source.buffer,
+        playbackRate: rateAt(voice, time),
+      });
+      source.connect(voice.sink);
+      for (let i = 0; i < voice.times.length; i++) {
+        if (voice.times[i]! > time)
+          source.playbackRate.setValueAtTime(voice.rates[i]!, voice.times[i]!);
+      }
+      source.start(time, place, rest);
+      const part: Part = { source, end: Number.POSITIVE_INFINITY };
+      voice.parts.push(part);
+      if (Number.isFinite(voice.stopTime)) source.stop(voice.stopTime);
+      watch(voice, part);
+    };
+
+    /** Takes the voice out of the set once its last source has ended. */
+    const watch = (voice: Voice, part: Part) => {
+      part.source.onended = () => {
+        part.source.disconnect();
+        if (voice.parts[voice.parts.length - 1] !== part) return;
+        voices.delete(voice);
+        if (voice.sink !== out) voice.sink.disconnect();
+      };
+    };
+
     const stopVoicesBefore = (time: number) => {
       for (const voice of voices) if (voice.startTime <= time) stopVoice(voice, time);
     };
@@ -2054,15 +2126,26 @@ export const sampler = defineNode({
       params: {
         gain: out.gain,
         // Voices already sounding follow speed changes; the rest are read when a voice starts.
+        // A voice triggered with a speed of its own keeps it.
         speed(value, at) {
           for (const voice of voices) {
-            voice.source.playbackRate.setValueAtTime(value as number, at);
+            if (voice.own.has('speed')) continue;
+            for (const part of voice.parts)
+              part.source.playbackRate.setValueAtTime(value as number, at);
             noteRate(voice, value as number, at, context.audio.sampleRate);
           }
         },
         start() {},
         end() {},
-        loop() {},
+        // Turned off, each voice that is looping plays on from where it is to the end of its region and
+        // stops. Turned on, only the triggers after it loop. A voice triggered with a loop of its own
+        // keeps it.
+        loop(value, at) {
+          if (value === true) return;
+          for (const voice of voices) {
+            if (voice.loop && !voice.own.has('loop')) endLoop(voice, at);
+          }
+        },
         loopStart() {},
         loopEnd() {},
         reverse() {},
@@ -2129,9 +2212,22 @@ export const sampler = defineNode({
 
         if (choke) {
           stopVoicesBefore(at);
-        } else if (voices.size >= maxVoices) {
-          const oldest = [...voices].sort((a, b) => a.startTime - b.startTime)[0];
-          if (oldest) stopVoice(oldest, at);
+        } else {
+          // Voices that are still sounding at \`at\` count: one already stopped or run out by then is gone.
+          let sounding = 0;
+          let oldest: Voice | undefined;
+          for (const voice of voices) {
+            if (
+              voice.startTime > at ||
+              voice.stopTime <= at ||
+              Number.isNaN(positionOf(voice, at))
+            ) {
+              continue;
+            }
+            sounding++;
+            if (!oldest || voice.startTime < oldest.startTime) oldest = voice;
+          }
+          if (sounding >= maxVoices && oldest) stopVoice(oldest, at);
         }
 
         const speed = number('speed');
@@ -2156,13 +2252,21 @@ export const sampler = defineNode({
         } else {
           source.start(at, from, length);
         }
+        const given = new Set<string>();
+        for (const name of ['speed', 'loop']) {
+          if (typeof options[name] === (name === 'loop' ? 'boolean' : 'number')) given.add(name);
+        }
+        const part: Part = { source, end: Number.POSITIVE_INFINITY };
         const voice: Voice = {
-          source,
+          parts: [part],
+          sink: level ?? out,
+          own: given,
           startTime: at,
           stopTime: Infinity,
           from,
           length,
           loop: repeats,
+          loopOffAt: Number.POSITIVE_INFINITY,
           reverse,
           total,
           times: [at],
@@ -2170,11 +2274,7 @@ export const sampler = defineNode({
         };
         if (typeof options['duration'] === 'number') stopVoice(voice, at + options['duration']);
         voices.add(voice);
-        source.onended = () => {
-          voices.delete(voice);
-          source.disconnect();
-          level?.disconnect();
-        };
+        watch(voice, part);
       },
       release(_options, at) {
         stopVoicesBefore(at);
@@ -2184,6 +2284,12 @@ export const sampler = defineNode({
         for (const voice of voices) stopVoice(voice, at);
       },
       buffer: () => sounds[sounds.length - 1] ?? null,
+      maxVoices,
+      activeVoices(at) {
+        let count = 0;
+        for (const voice of voices) if (!Number.isNaN(positionOf(voice, at))) count++;
+        return count;
+      },
       playheads(at, into) {
         for (const voice of voices) {
           const position = positionOf(voice, at);
@@ -2192,15 +2298,18 @@ export const sampler = defineNode({
       },
       dispose() {
         for (const voice of voices) {
-          voice.source.onended = null;
-          voice.source.stop();
-          voice.source.disconnect();
+          for (const part of voice.parts) {
+            part.source.onended = null;
+            part.source.stop();
+            part.source.disconnect();
+          }
+          if (voice.sink !== out) voice.sink.disconnect();
         }
         voices.clear();
       },
     };
   },
-});`}],native:[`GainNode`,`AudioBufferSourceNode`]},monosynth:{parts:[{file:`src/nodes/synths.ts`,line:207,endLine:249,code:`export const monosynth: MacroDefinition<'monosynth'> = defineMacro({
+});`}],native:[`GainNode`,`AudioBufferSourceNode`]},monosynth:{parts:[{file:`src/nodes/synths.ts`,line:210,endLine:252,code:`export const monosynth: MacroDefinition<'monosynth'> = defineMacro({
   type: 'monosynth',
   category: 'synth',
   description:
@@ -2242,7 +2351,7 @@ export const sampler = defineNode({
       __('#env').release({ at });
     },
   },
-});`}],native:[]},polysynth:{parts:[{file:`src/nodes/synths.ts`,line:404,endLine:445,code:`export const polysynth: MacroDefinition<'polysynth'> = defineMacro({
+});`}],native:[]},polysynth:{parts:[{file:`src/nodes/synths.ts`,line:407,endLine:448,code:`export const polysynth: MacroDefinition<'polysynth'> = defineMacro({
   type: 'polysynth',
   category: 'synth',
   description:
@@ -2283,11 +2392,11 @@ export const sampler = defineNode({
       releasePoly(__, typeof pitch === 'number' ? { pitch, at } : { at }, at, macro);
     },
   },
-});`}],native:[]},tapedelay:{parts:[{file:`src/nodes/tapedelay.ts`,line:68,endLine:243,code:`export const tapedelay: MacroDefinition<'tapedelay'> = defineMacro({
+});`}],native:[]},tapedelay:{parts:[{file:`src/nodes/tapedelay.ts`,line:68,endLine:244,code:`export const tapedelay: MacroDefinition<'tapedelay'> = defineMacro({
   type: 'tapedelay',
   category: 'delay',
   description:
-    'An echo in the style of a tape machine. Each repeat comes back a little darker, thinner and softer-edged than the last, and its pitch drifts slightly, the way a worn tape does. Turn feedback up past 1 and the repeats build on themselves into a howl that the tape holds back from getting out of hand. Changing the time while sound is going round bends the pitch of the repeats, like a tape speeding up or slowing down. call("freeze") catches the repeats going round at that moment and loops them unchanged until call("unfreeze"); while it holds them, new sound gets no repeats. For a time that fits the tempo, give it one from the transport: tapedelay(__.transport.seconds(\\'1/8d\\')).',
+    'An echo in the style of a tape machine. Each repeat comes back a little darker, thinner and softer-edged than the last, and its pitch drifts slightly, the way a worn tape does. Turn feedback up past 1 and the repeats build on themselves into a howl that the tape holds back from getting out of hand. Changing the time while sound is going round bends the pitch of the repeats, like a tape speeding up or slowing down. call("freeze") catches the repeats going round at that moment and loops them unchanged until call("unfreeze"); while it holds them, new sound gets no repeats. For a time that fits the tempo, give it a note length: tapedelay(\\'1/8d\\'). It then follows the tempo when that changes.',
   params: {
     time: {
       default: 0.3,
@@ -2295,8 +2404,9 @@ export const sampler = defineNode({
       max: 2,
       unit: 'seconds',
       curve: 'exp',
+      sync: true,
       description:
-        'Time between repeats, in seconds. A change glides there over about a fifth of a second, and the repeats swoop in pitch while it does.',
+        "Time between repeats, in seconds, or a note length such as '1/8d' that follows the tempo. A change glides there over about a fifth of a second, and the repeats swoop in pitch while it does.",
       drives: [{ select: '#timeTarget', param: 'gain' }],
     },
     feedback: {
@@ -2707,19 +2817,53 @@ export function pitchToFreq(pitch: number): number {
 }`}],native:[]},freqToPitch:{parts:[{file:`src/util/music.ts`,line:9,endLine:12,code:`/** Hz to MIDI note number, fractional (not floored). */
 export function freqToPitch(freq: number): number {
   return 69 + 12 * Math.log2(freq / 440);
-}`}],native:[]},scales:{parts:[{file:`src/util/music.ts`,line:122,endLine:128,code:`/** Semitone offsets of a named scale. Returns a fresh array; unknown names throw RangeError. */
+}`}],native:[]},noteToPitch:{parts:[{file:`src/util/music.ts`,line:46,endLine:68,code:`/**
+ * A note name as a MIDI note number. The first letter a to g (any case) is the note; an optional
+ * \`#\` (or \`s\`) after it is a sharp and \`b\` a flat; an optional whole number is the octave, which
+ * may be negative. The octave defaults to 4 when left out. Octave numbering is the common one where
+ * C4 is middle C = 60 (so A4 = 69, and C-1 = 0).
+ *
+ * The letter is always read first, so \`'b3'\` is the note B in octave 3 and \`'bb3'\` is B flat 3
+ * (\`noteToPitch('bb3')\` is 58). Names are matched whole, with no
+ * spaces. Bad input (not a string, an unknown letter, anything extra) gives NaN rather than
+ * throwing, as \`pitchToFreq\` does for a bad number, so a typo in a live-edited note makes a silent
+ * note, not an error mid-pattern.
+ */
+export function noteToPitch(name: string): number {
+  if (typeof name !== 'string') return NaN;
+  const match = NOTE_NAME.exec(name.trim());
+  if (!match) return NaN;
+  const letter = NOTE_LETTERS[match[1]!.toLowerCase()]!;
+  const accidental = match[2]?.toLowerCase();
+  const shift =
+    accidental === undefined ? 0 : accidental === 'b' || accidental === '\\u266d' ? -1 : 1;
+  const octave = match[3] === undefined ? 4 : Number(match[3]);
+  return 12 * (octave + 1) + letter + shift;
+}`}],native:[]},noteToFreq:{parts:[{file:`src/util/music.ts`,line:70,endLine:73,code:"/** A note name as a frequency in Hz: `pitchToFreq(noteToPitch(name))`. `noteToFreq('a4')` is 440. */\nexport function noteToFreq(name: string): number {\n  return pitchToFreq(noteToPitch(name));\n}"}],native:[]},semitonesToSpeed:{parts:[{file:`src/util/music.ts`,line:20,endLine:27,code:"/**\n * A playback-rate ratio for a number of semitones: `2 ** (n / 12)`. It is what a sampler's `speed`\n * takes to play a sample `n` semitones higher (negative `n` is lower): 12 gives 2, -12 gives 0.5.\n * Fractional semitones work.\n */\nexport function semitonesToSpeed(semitones: number): number {\n  return Math.pow(2, semitones / 12);\n}"}],native:[]},speedToSemitones:{parts:[{file:`src/util/music.ts`,line:29,endLine:32,code:`/** The inverse of \`semitonesToSpeed\`: a playback-rate ratio as semitones, fractional. 2 gives 12. */
+export function speedToSemitones(ratio: number): number {
+  return 12 * Math.log2(ratio);
+}`}],native:[]},speedBetween:{parts:[{file:`src/util/music.ts`,line:75,endLine:84,code:`/**
+ * The playback-rate ratio that moves a sample from one note to another, for a sampler's \`speed\`.
+ * Each end is a note name (as in \`noteToPitch\`) or a MIDI note number.
+ * \`speedBetween('c3', 'e3')\` is \`semitonesToSpeed(noteToPitch('e3') - noteToPitch('c3'))\`.
+ */
+export function speedBetween(from: string | number, to: string | number): number {
+  const a = typeof from === 'number' ? from : noteToPitch(from);
+  const b = typeof to === 'number' ? to : noteToPitch(to);
+  return semitonesToSpeed(b - a);
+}`}],native:[]},scales:{parts:[{file:`src/util/music.ts`,line:198,endLine:204,code:`/** Semitone offsets of a named scale. Returns a fresh array; unknown names throw RangeError. */
 export function scales(name: ScaleName): number[] {
   if (!Object.hasOwn(SCALE_TABLE, name)) {
     throw new RangeError(\`Unknown scale "\${String(name)}". Known: \${SCALE_NAMES.join(', ')}\`);
   }
   return [...SCALE_TABLE[name]];
-}`}],native:[]},chords:{parts:[{file:`src/util/music.ts`,line:130,endLine:136,code:`/** Semitone offsets of a named chord. Returns a fresh array; unknown names throw RangeError. */
+}`}],native:[]},chords:{parts:[{file:`src/util/music.ts`,line:206,endLine:212,code:`/** Semitone offsets of a named chord. Returns a fresh array; unknown names throw RangeError. */
 export function chords(name: ChordName): number[] {
   if (!Object.hasOwn(CHORD_TABLE, name)) {
     throw new RangeError(\`Unknown chord "\${String(name)}". Known: \${CHORD_NAMES.join(', ')}\`);
   }
   return [...CHORD_TABLE[name]];
-}`}],native:[]},randomScale:{parts:[{file:`src/util/music.ts`,line:149,endLine:164,code:`/**
+}`}],native:[]},randomScale:{parts:[{file:`src/util/music.ts`,line:225,endLine:240,code:`/**
  * A random note of a scale, as a frequency in Hz. The scale starts on C. The octave is chosen at
  * random from \`octaveLow\` to \`octaveHigh\` (default 3 to 7), where octave 5 starts on middle C
  * (MIDI note 60, since the note number is the scale step plus 12 times the octave).
@@ -2734,7 +2878,7 @@ export function randomScale(
   source?: RandomSource,
 ): number {
   return randomNote(scales(name), octaveLow, octaveHigh, source);
-}`}],native:[]},randomArpeggio:{parts:[{file:`src/util/music.ts`,line:166,endLine:177,code:`/**
+}`}],native:[]},randomArpeggio:{parts:[{file:`src/util/music.ts`,line:242,endLine:253,code:`/**
  * A random note of a chord, as a frequency in Hz. Works like \`randomScale\`, with a chord name such
  * as 'minor_seventh' in place of the scale.
  */
@@ -3117,7 +3261,7 @@ export function sliceAt(boundaries: readonly number[], time: number): number {
     if (time < boundaries[index + 1]!) return index;
   }
   return -1;
-}`}],native:[]},scale:{parts:[{file:`src/util/music.ts`,line:27,endLine:52,code:`/**
+}`}],native:[]},scale:{parts:[{file:`src/util/music.ts`,line:93,endLine:118,code:`/**
  * Maps \`value\` from the input range to the output range.
  * - linear: ((value - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin. Not rounded.
  * - log: exponential mapping, as in Cracked:
@@ -3142,25 +3286,25 @@ export function scale(
     return Math.exp(minVal + factor * (value - inMin));
   }
   return ((value - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin;
-}`}],native:[]},clamp:{parts:[{file:`src/util/music.ts`,line:20,endLine:25,code:"/** Keeps a number inside a range: below `min` gives `min`, above `max` gives `max`. */\nexport function clamp(value: number, min: number, max: number): number {\n  const lo = Math.min(min, max);\n  const hi = Math.max(min, max);\n  return Math.min(Math.max(value, lo), hi);\n}"}],native:[]},dbToGain:{parts:[{file:`src/util/music.ts`,line:59,endLine:62,code:`/** Decibels to linear gain. */
+}`}],native:[]},clamp:{parts:[{file:`src/util/music.ts`,line:86,endLine:91,code:"/** Keeps a number inside a range: below `min` gives `min`, above `max` gives `max`. */\nexport function clamp(value: number, min: number, max: number): number {\n  const lo = Math.min(min, max);\n  const hi = Math.max(min, max);\n  return Math.min(Math.max(value, lo), hi);\n}"}],native:[]},dbToGain:{parts:[{file:`src/util/music.ts`,line:125,endLine:128,code:`/** Decibels to linear gain. */
 export function dbToGain(db: number): number {
   return Math.pow(10, db / 20);
-}`}],native:[]},gainToDb:{parts:[{file:`src/util/music.ts`,line:54,endLine:57,code:`/** Linear gain to decibels. 0 gives -Infinity. */
+}`}],native:[]},gainToDb:{parts:[{file:`src/util/music.ts`,line:120,endLine:123,code:`/** Linear gain to decibels. 0 gives -Infinity. */
 export function gainToDb(gain: number): number {
   return 20 * Math.log10(gain);
 }`}],native:[]},beatsToSeconds:{parts:[{file:`src/util/duration.ts`,line:51,endLine:54,code:`/** Seconds that a number of beats lasts at \`bpm\` (beats per minute). */
 export function beatsToSeconds(beats: number, bpm: number): number {
   return (beats * 60) / bpm;
-}`}],native:[]},secondsToBeats:{parts:[{file:`src/util/duration.ts`,line:56,endLine:59,code:"/** Beats that elapse in `seconds` at `bpm`. */\nexport function secondsToBeats(seconds: number, bpm: number): number {\n  return (seconds * bpm) / 60;\n}"}],native:[]},msToSec:{parts:[{file:`src/util/music.ts`,line:64,endLine:67,code:`/** Milliseconds to seconds: \`msToSec(250)\` is 0.25. */
+}`}],native:[]},secondsToBeats:{parts:[{file:`src/util/duration.ts`,line:56,endLine:59,code:"/** Beats that elapse in `seconds` at `bpm`. */\nexport function secondsToBeats(seconds: number, bpm: number): number {\n  return (seconds * bpm) / 60;\n}"}],native:[]},msToSec:{parts:[{file:`src/util/music.ts`,line:130,endLine:133,code:`/** Milliseconds to seconds: \`msToSec(250)\` is 0.25. */
 export function msToSec(ms: number): number {
   return ms / 1000;
-}`}],native:[]},secToMs:{parts:[{file:`src/util/music.ts`,line:69,endLine:72,code:`/** Seconds to milliseconds: \`secToMs(0.25)\` is 250. */
+}`}],native:[]},secToMs:{parts:[{file:`src/util/music.ts`,line:135,endLine:138,code:`/** Seconds to milliseconds: \`secToMs(0.25)\` is 250. */
 export function secToMs(seconds: number): number {
   return seconds * 1000;
-}`}],native:[]},msToMin:{parts:[{file:`src/util/music.ts`,line:74,endLine:77,code:`/** Milliseconds to minutes: \`msToMin(90000)\` is 1.5. */
+}`}],native:[]},msToMin:{parts:[{file:`src/util/music.ts`,line:140,endLine:143,code:`/** Milliseconds to minutes: \`msToMin(90000)\` is 1.5. */
 export function msToMin(ms: number): number {
   return ms / 60000;
-}`}],native:[]},minToMs:{parts:[{file:`src/util/music.ts`,line:79,endLine:82,code:`/** Minutes to milliseconds: \`minToMs(1.5)\` is 90000. */
+}`}],native:[]},minToMs:{parts:[{file:`src/util/music.ts`,line:145,endLine:148,code:`/** Minutes to milliseconds: \`minToMs(1.5)\` is 90000. */
 export function minToMs(minutes: number): number {
   return minutes * 60000;
 }`}],native:[]}};export{t as HELPER_SOURCES,e as NODE_SOURCES};

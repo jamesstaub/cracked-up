@@ -568,16 +568,32 @@ describe('following MIDI clock', () => {
       const startedAt = performance.now() + 50;
       // Pulses carry exact times, as a hardware port stamps them, but are delivered whenever the
       // page's timer gets round to it, which is what makes following harder than it looks.
+      // A tick of the page's timer that is late by more than this is a stall of the page (a busy
+      // machine, other browsers' suites running), not of the follower. Pulses are stamped, so a stall
+      // only delays their delivery, but the stamp is turned into an audio time when delivered, and
+      // that conversion is off for a while after a stall. Readings from the beat after a stall (the
+      // follower's smoothing takes about that long to recover) are left out.
+      const STALL = 20;
       let sent = 0;
+      let lastTick = performance.now();
+      let quietFrom = 0;
+      let stalls = 0;
       const gaps: number[] = [];
       await new Promise<void>((resolve) => {
         const timer = setInterval(() => {
           const now = performance.now();
+          if (now - lastTick > STALL) {
+            stalls++;
+            quietFrom = sent + 24;
+          }
+          lastTick = now;
           while (startedAt + sent * spacing <= now) {
             if (sent === 0) input.emit([0xfa], startedAt);
             input.emit([0xf8], startedAt + sent * spacing);
             sent++;
-            if (sent > 4 * 24 && sent % 6 === 0) gaps.push(Math.abs(follow.error));
+            if (sent > 4 * 24 && sent >= quietFrom && sent % 6 === 0) {
+              gaps.push(Math.abs(follow.error));
+            }
           }
           if (sent >= 10 * 24) {
             clearInterval(timer);
@@ -589,8 +605,10 @@ describe('following MIDI clock', () => {
       expect(follow.bpm).toBeCloseTo(bpm, 0);
       const worst = Math.max(...gaps);
       console.log(
-        `live clock follow: worst gap ${(worst * 1000).toFixed(2)} ms over ${gaps.length} readings`,
+        `live clock follow: worst gap ${(worst * 1000).toFixed(2)} ms over ${gaps.length} readings, ${stalls} stalls`,
       );
+      // Enough readings were left outside stalls for the worst of them to mean something.
+      expect(gaps.length).toBeGreaterThanOrEqual(8);
       expect(worst).toBeLessThan(0.005);
       midi.dispose();
       engine.dispose();

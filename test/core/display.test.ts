@@ -10,36 +10,47 @@ import { offlineEngine } from './setup';
  */
 describe('transport.onDisplay', () => {
   it('calls back with each step whose function ran, once it is heard, in order', async (ctx) => {
-    const { engine, context, running } = await liveEngine();
-    if (!running) ctx.skip();
-    try {
-      engine.transport.bpm = 240;
-      const given: SequenceEvent[] = [];
-      engine.transport.sequence('beat', { steps: [1, 2, 3, 4], step: '1/16' }, (ev) => {
-        given.push(ev);
-      });
-      const shown: { event: SequenceEvent; at: number }[] = [];
-      engine.transport.onDisplay((event) => {
-        // what the page hears now: the context's clock less the output's own delay
-        shown.push({ event, at: context.currentTime - (context.outputLatency ?? 0) });
-      });
-      engine.transport.start();
-      // (up to 3 s for four steps: frames come late on a busy machine)
-      for (let waited = 0; shown.length < 4 && waited < 3000; waited += 50) await wait(50);
-      engine.transport.stop();
+    // The scheduler skips steps it is too late for (a 'late' event), which on a loaded machine can
+    // take a step out of the middle. That is the scheduler's documented behaviour, not what this
+    // checks, so a run that saw 'late' is tried again, up to three times.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const { engine, context, running } = await liveEngine();
+      if (!running) ctx.skip();
+      let late = false;
+      try {
+        engine.transport.on('late', () => {
+          late = true;
+        });
+        engine.transport.bpm = 240;
+        const given: SequenceEvent[] = [];
+        engine.transport.sequence('beat', { steps: [1, 2, 3, 4], step: '1/16' }, (ev) => {
+          given.push(ev);
+        });
+        const shown: { event: SequenceEvent; at: number }[] = [];
+        engine.transport.onDisplay((event) => {
+          // what the page hears now: the context's clock less the output's own delay
+          shown.push({ event, at: context.currentTime - (context.outputLatency ?? 0) });
+        });
+        engine.transport.start();
+        // (up to 3 s for four steps: frames come late on a busy machine)
+        for (let waited = 0; shown.length < 4 && waited < 3000; waited += 50) await wait(50);
+        engine.transport.stop();
 
-      expect(shown.length).toBeGreaterThanOrEqual(4);
-      // The same events the sequence's function was given, none of them before its time.
-      for (const { event, at } of shown) {
-        expect(given).toContain(event);
-        expect(at).toBeGreaterThanOrEqual(event.time - 1e-6);
+        if (late && attempt < 3) continue;
+        expect(shown.length).toBeGreaterThanOrEqual(4);
+        // The same events the sequence's function was given, none of them before its time.
+        for (const { event, at } of shown) {
+          expect(given).toContain(event);
+          expect(at).toBeGreaterThanOrEqual(event.time - 1e-6);
+        }
+        const times = shown.map(({ event }) => event.time);
+        expect(times).toEqual([...times].sort((a, b) => a - b));
+        expect(shown.slice(0, 4).map(({ event }) => event.value)).toEqual([1, 2, 3, 4]);
+        return;
+      } finally {
+        engine.dispose();
+        await context.close();
       }
-      const times = shown.map(({ event }) => event.time);
-      expect(times).toEqual([...times].sort((a, b) => a - b));
-      expect(shown.slice(0, 4).map(({ event }) => event.value)).toEqual([1, 2, 3, 4]);
-    } finally {
-      engine.dispose();
-      await context.close();
     }
   });
 

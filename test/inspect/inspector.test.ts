@@ -615,7 +615,10 @@ describe('the core entry point', () => {
       const url = queue.pop()!;
       if (seen.has(url)) continue;
       seen.add(url);
-      const code = await (await fetch(url)).text();
+      // WebKit now and then fails a fetch from the test server while other suites load ("Load failed").
+      const code = await (
+        await fetch(url).catch(() => new Promise((r) => setTimeout(r, 200)).then(() => fetch(url)))
+      ).text();
       for (const match of code.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
         const next = new URL(match[1]!, url).href;
         if (next.includes('/src/')) queue.push(next);

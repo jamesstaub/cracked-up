@@ -277,6 +277,18 @@ export interface NodeTypeMap {
   >;
   ring: NodeShape<{ frequency: number; mix: number }, None, number>;
   bitcrusher: NodeShape<{ bits: number; rate: number }>;
+  /**
+   * Reads the signal passing through it at a fixed rate and gives the readings to script code:
+   * `node.on('value', (value, time) => ...)` and `node.value`. The signal continues unchanged.
+   */
+  poll: NodeShape<{
+    /** Milliseconds between readings (5 or more; shorter is held at 5), or a note length such as '1/16' that follows the tempo. Default 50. */
+    interval: number | string;
+    /** 'last': the sample at the moment; 'peak' / 'rms': the largest magnitude / the root mean square since the previous reading. Default 'last'. */
+    mode: 'last' | 'peak' | 'rms';
+    /** false stops the readings (the signal still passes). Default true. */
+    active: boolean;
+  }>;
   compressor: NodeShape<
     {
       threshold: number;
@@ -417,6 +429,18 @@ export interface BuildContext {
   /** Creates an AudioWorkletNode for a processor the library or the host has registered. */
   worklet(name: string, options?: AudioWorkletNodeOptions): AudioWorkletNode;
   /**
+   * For a node that reads a signal (a `poll`): gives one reading to `node.value` and to the
+   * `on('value')` listeners. `time` is the audio-clock time (`context.currentTime` units) the reading
+   * is of. Does nothing once the node is disposed.
+   */
+  emitValue(value: number, time: number): void;
+  /**
+   * Offline only: `engine.render()` does not resolve until `done` has settled, so that readings a
+   * worklet posts during a render have all arrived. Give it a promise that settles when the node has
+   * seen the end of the render. On a live context it does nothing.
+   */
+  whenRendered(done: Promise<unknown>): void;
+  /**
    * A place in the engine's buffer store for audio this node produces (a recording). The entry exists
    * from now on, so samplers can be given its key before anything has been recorded; each `write`
    * replaces its audio and fires the store's `ready` event.
@@ -510,6 +534,17 @@ export interface NodeDefinition<K extends string = string> {
    * instead of feeding its input.
    */
   readonly modulates?: string;
+  /**
+   * For a node that reads or passes on a signal (a `poll`): when a modulator is chained into it, as
+   * in `__().lfo().poll()`, the modulator's signal goes to this node's input instead of to the
+   * modulator's usual parameter, and nothing is looked for on this node by that name.
+   */
+  readonly takesSignal?: boolean;
+  /**
+   * True for a node that gives readings of its signal through `BuildContext.emitValue`: it then has
+   * `node.value` and `node.on('value')`.
+   */
+  readonly readsSignal?: boolean;
   /** Documents the creation-only options `build` reads from `init`. */
   readonly options?: Readonly<Record<string, OptionInfo>>;
   /** Documents the options `trigger()` accepts besides `at` and per-voice parameter values. */
@@ -610,6 +645,10 @@ export interface NodeTypeInfo {
   readonly shorthand: string | null;
   /** For a modulator: the parameter of the next node in a chain that it connects to by default. */
   readonly modulates: string | null;
+  /** True when a modulator chained into this type feeds its input, not a parameter (see `NodeDefinition.takesSignal`). */
+  readonly takesSignal: boolean;
+  /** True when the type gives readings: `node.value` and `node.on('value')` (a poll). */
+  readonly readsSignal: boolean;
   readonly params: readonly import('./params').ParamMeta[];
   /** Creation-only options, by name. */
   readonly options: Readonly<Record<string, OptionInfo>>;

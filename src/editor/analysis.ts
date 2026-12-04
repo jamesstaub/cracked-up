@@ -198,6 +198,8 @@ function localTypeInfo(state: EditorState, type: string, object: SyntaxNode): No
     triggerable: propertyValue(state, object, 'trigger') !== null,
     shorthand: shorthand ? stringValue(state, shorthand) : null,
     modulates: null,
+    takesSignal: false,
+    readsSignal: false,
     params,
     options: {},
     triggerOptions: {},

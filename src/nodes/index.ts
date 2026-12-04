@@ -15,6 +15,7 @@ export {
 export { saw, sine, square, triangle } from './oscillators';
 export { sampler } from './sampler';
 export { bitcrusher } from './bitcrusher';
+export { poll } from './poll';
 export { comb, delay, delayline } from './delays';
 export { overdrive, ring, waveshaper } from './distortion';
 export { adsr } from './envelopes';

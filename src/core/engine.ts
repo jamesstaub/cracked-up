@@ -27,6 +27,9 @@ import type { Transaction } from './transaction';
 import { TransportImpl } from './transport';
 import type { TransportView } from './transport';
 
+/** Longest `render()` waits for the messages of nodes with worklets after the render itself is done. */
+const RENDER_WAIT_LIMIT_MS = 2000;
+
 /** Fixed seed for offline engines, so a render repeats exactly unless the caller asks otherwise. */
 const OFFLINE_SEED = 0x5eed;
 
@@ -70,6 +73,8 @@ export class EngineImpl {
   private events = new Emitter<EngineEvents>();
   private disposed = false;
   private workletsLoaded = false;
+  /** Promises nodes asked `engine.render()` to wait for (see `BuildContext.whenRendered`). */
+  private renderWaits = new Set<Promise<unknown>>();
   /** Why the worklet processors could not be loaded, if they could not. */
   private workletError: string | null = null;
 
@@ -241,6 +246,10 @@ export class EngineImpl {
           }),
         ),
       random: () => this.random.float(),
+      emitValue: (value: number, time: number) => node.emitValue(value, time),
+      whenRendered: (done: Promise<unknown>) => {
+        if (this.offline) this.renderWaits.add(done);
+      },
       buffer: (source: BufferSource) => this.buffersImpl.resolve(source),
       value: (name: string, at: number) => {
         const param = node.findParam(name);
@@ -335,7 +344,18 @@ export class EngineImpl {
     void options;
     // No real time passes offline: run every scheduled callback across the whole render first.
     this.transportImpl.runOffline(this.context.length / this.context.sampleRate);
-    return this.context.startRendering();
+    const audio = await this.context.startRendering();
+    // Messages a worklet posted while rendering may still be on their way: wait for the ones nodes
+    // are counting on, but not for ever (a node that never saw the end of the render).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all([...this.renderWaits]),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, RENDER_WAIT_LIMIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    return audio;
   }
 
   on<E extends keyof EngineEvents>(event: E, listener: EngineEvents[E]): Unsubscribe {

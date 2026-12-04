@@ -12,6 +12,7 @@ import {
   smooth,
 } from './filters';
 import { bitcrusher } from './bitcrusher';
+import { poll } from './poll';
 import { comb, delay, delayline } from './delays';
 import { overdrive, ring, waveshaper } from './distortion';
 import { adsr } from './envelopes';
@@ -56,6 +57,7 @@ export const builtinNodes: readonly (NodeDefinition | MacroDefinition)[] = [
   waveshaper,
   ring,
   bitcrusher,
+  poll,
   recorder,
   looper,
   input,

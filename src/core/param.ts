@@ -124,7 +124,7 @@ export class ParamImpl {
     const held = Math.min(meta.max, Math.max(meta.min, value));
     if (held !== value && !this.clampWarned) {
       this.clampWarned = true;
-      const unit = meta.syncAs === 'period' ? 'Hz' : 'seconds';
+      const unit = meta.syncAs === 'period' ? 'Hz' : meta.syncAs === 'ms' ? 'ms' : 'seconds';
       console.warn(
         `cracked-up: ${length} is ${Number(value.toPrecision(4))} ${unit} at this tempo, outside what ${this.name} on ${this.node.type} "${this.node.id}" can hold; it is held at ${held} ${unit}.`,
       );
@@ -612,9 +612,11 @@ export function checkValue(
 
 /**
  * What a note length of `seconds` makes for a parameter with `sync`: the seconds, or for one with
- * `syncAs: 'period'` the rate of one cycle per length, in Hz (infinite for a length of nothing).
+ * `syncAs: 'period'` the rate of one cycle per length, in Hz (infinite for a length of nothing), and
+ * for one with `syncAs: 'ms'` the milliseconds.
  */
 export function syncedValue(meta: NumberParamMeta, seconds: number): number {
+  if (meta.syncAs === 'ms') return seconds * 1000;
   if (meta.syncAs !== 'period') return seconds;
   return seconds > 0 ? 1 / seconds : Number.POSITIVE_INFINITY;
 }

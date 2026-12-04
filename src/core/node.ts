@@ -14,7 +14,7 @@ import type {
   ReleaseOptions,
   Tags,
 } from '../api';
-import { CrackedUpError, toGraphError } from './errors';
+import { CrackedUpError, Emitter, toGraphError } from './errors';
 import { ParamImpl } from './param';
 import type { RegistryEntry } from './registry';
 import type { BusImpl } from './bus';
@@ -71,6 +71,9 @@ export class NodeImpl {
 
   private built: BuiltNode;
   private bypassed = false;
+  /** The latest reading of a node that reads a signal (a poll). */
+  private reading = 0;
+  private readings = new Emitter<{ value: (value: number, time: number) => void }>();
   /** Made the first time the node is bypassed; from then on connections go through it. */
   private wrap: BypassWrap | null = null;
 
@@ -208,6 +211,39 @@ export class NodeImpl {
         : {}),
       dispose: () => inner.dispose(),
     };
+  }
+
+  // --- Readings -----------------------------------------------------------------------------------
+
+  /** Called by the node's own code (see `BuildContext.emitValue`). */
+  emitValue(value: number, time: number): void {
+    if (this.disposed) return;
+    this.reading = value;
+    this.readings.emit('value', value, time);
+  }
+
+  /** The latest reading, 0 before the first; null for a node that does not read a signal. */
+  get value(): number | null {
+    return this.entry.info.readsSignal ? this.reading : null;
+  }
+
+  /** Whether this node type gives readings. */
+  get reads(): boolean {
+    return this.entry.info.readsSignal;
+  }
+
+  on(event: 'value', listener: (value: number, time: number) => void): () => void {
+    if (event !== 'value' || !this.reads) {
+      throw new CrackedUpError(
+        'invalid-command',
+        `${this.type} "${this.id}" has no "${String(event)}" event. Only a poll gives readings.`,
+        { nodeId: this.id },
+      );
+    }
+    const off = this.readings.on('value', listener);
+    // Inside a rebuild the listener belongs to it: the next one replaces it (see `ScopeImpl.ownListener`).
+    this.scope.ownListener(off);
+    return off;
   }
 
   // --- Parameters ---------------------------------------------------------------------------------
@@ -442,6 +478,7 @@ export class NodeImpl {
     if (this.wrap) {
       for (const node of Object.values(this.wrap)) node?.disconnect();
     }
+    this.readings.clear();
     for (const param of Object.values(this.params)) param.dispose();
     this.scope.forget(this);
   }

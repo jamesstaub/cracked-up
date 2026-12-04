@@ -52,7 +52,12 @@ export function normalizeParamMeta(name: string, input: ParamMetaInput): ParamMe
     rate: number.rate ?? 'audio',
     ...(number.step === undefined ? {} : { step: number.step }),
     ...(number.sync === true
-      ? { sync: true, ...(number.syncAs === 'period' ? { syncAs: 'period' as const } : {}) }
+      ? {
+          sync: true,
+          ...(number.syncAs === 'period' || number.syncAs === 'ms'
+            ? { syncAs: number.syncAs }
+            : {}),
+        }
       : {}),
     ...description,
   };
@@ -75,6 +80,8 @@ export function describeNodeType(definition: NodeDefinition | MacroDefinition): 
     triggerable,
     shorthand: definition.shorthand ?? null,
     modulates: (definition as { modulates?: string }).modulates ?? null,
+    takesSignal: (definition as { takesSignal?: boolean }).takesSignal === true,
+    readsSignal: (definition as { readsSignal?: boolean }).readsSignal === true,
     params: Object.entries(definition.params).map(([name, input]) =>
       normalizeParamMeta(name, input),
     ),

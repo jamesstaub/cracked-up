@@ -151,6 +151,20 @@ export interface Node<K extends NodeType = NodeType> {
    */
   readonly maxVoices: number | null;
 
+  /**
+   * For a `poll` node: its latest reading (0 before the first). Read it from an animation frame or
+   * a sequence callback without an event. `null` for every other node type.
+   */
+  readonly value: number | null;
+
+  /**
+   * Listens to a `poll` node's readings: `(value, time)`, `time` being the audio-clock time of the
+   * sample the value is of (it has already passed by the time the listener runs). Returns a
+   * function that removes the listener. A listener added while a `build()` runs is replaced by the
+   * next build, so re-running a script does not add listeners up. Throws on a node that is not a poll.
+   */
+  on(event: 'value', listener: (value: number, time: number) => void): Unsubscribe;
+
   /** Native output, for hosts that need to attach their own analyser or visualiser. Read-only use. */
   readonly output: AudioNode | null;
 

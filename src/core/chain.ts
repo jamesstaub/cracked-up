@@ -35,7 +35,7 @@ export class ChainImpl {
     const node = this.scope.createNode(type, init);
     try {
       for (const previous of this.tailNodes) {
-        if (previous.modulates !== null) {
+        if (previous.modulates !== null && !node.entry.info.takesSignal) {
           connect(previous, node.param(previous.modulates) as unknown as ParamImpl);
         } else {
           connect(previous, node);

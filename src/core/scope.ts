@@ -70,6 +70,8 @@ interface BuildState {
   routed: Set<BusImpl>;
   /** The inserts this run asked for, per bus, in the order it asked. */
   inserts: Map<BusImpl, NodeImpl[]>;
+  /** Listeners (`node.on`) this run added: removed again if the run fails. */
+  listeners: (() => void)[];
 }
 
 interface ReconcileOptions {
@@ -125,6 +127,8 @@ export class ScopeImpl {
   private building: BuildState | null = null;
   /** Buses made inside a `build()`, which a later build removes if it no longer asks for them. */
   private builtBuses = new Set<BusImpl>();
+  /** Listeners the last successful `build()` added; the next one replaces them. */
+  private builtListeners: (() => void)[] = [];
 
   private tree: SelectableTree<NodeImpl> = {
     children: (parent) => (parent === null ? this.topLevelNodes() : parent.inner),
@@ -382,6 +386,15 @@ export class ScopeImpl {
     const build = this.building;
     if (build && !build.created.has(node)) return;
     node.dispose();
+  }
+
+  /**
+   * Called when a listener is added to one of this scope's nodes. During a `build()` the listener
+   * belongs to that run: it is removed if the run fails, and replaced when the next run succeeds, so a
+   * script that is run again does not add its listeners up. Otherwise it stays until removed.
+   */
+  ownListener(off: () => void): void {
+    this.building?.listeners.push(off);
   }
 
   /** Called when a bus of this scope is given a destination. */
@@ -828,6 +841,7 @@ export class ScopeImpl {
       newBuses: [],
       routed: new Set(),
       inserts: new Map(),
+      listeners: [],
     };
     if (options.full) {
       // Chains continued from an outer scope's bus are this scope's to keep or drop too.
@@ -854,6 +868,7 @@ export class ScopeImpl {
       this.building = null;
       schedule?.rollback();
       tx?.forget(mark);
+      for (const off of build.listeners) off();
       for (const node of build.created) node.dispose();
       for (const old of build.superseded) this.byId.set(old.id, old);
       for (const edge of build.newEdges) disconnectEdge(edge);
@@ -877,6 +892,7 @@ export class ScopeImpl {
     if (tx) {
       tx.undo(() => {
         for (const old of build.superseded) this.byId.set(old.id, old);
+        for (const off of build.listeners) off();
       });
       // Before what `run` itself asked of nodes that were already there: its calls have the last word.
       tx.insert(mark, commit);
@@ -940,6 +956,9 @@ export class ScopeImpl {
       this.autoIds.set(type, Math.max(n, this.autoIds.get(type) ?? 0));
     }
     if (options.full) {
+      // What the script listens to is what this run asked for: last run's listeners go.
+      for (const off of this.builtListeners) off();
+      this.builtListeners = build.listeners;
       for (const bus of [...this.builtBuses]) {
         if (build.buses.has(bus)) continue;
         bus.dispose();

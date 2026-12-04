@@ -16,6 +16,9 @@ export const RECORDER = 'cracked-up-recorder';
 /** Name of the looper processor. */
 export const LOOPER = 'cracked-up-looper';
 
+/** Name of the poll processor. */
+export const POLL = 'cracked-up-poll';
+
 export const processorSource = /* js */ `
 class Bitcrusher extends AudioWorkletProcessor {
   static get parameterDescriptors() {
@@ -266,4 +269,109 @@ class Looper extends AudioWorkletProcessor {
   }
 }
 registerProcessor('${LOOPER}', Looper);
+
+/**
+ * Reads its input at a fixed rate and posts the readings to the main thread, one message per reading
+ * (never one per block). It makes no sound: the node passes the signal on separately.
+ *
+ * Controlled through audio-rate parameters, so a change is exact in an offline render too:
+ * "interval" (milliseconds), "active" (a gate) and "mode" (0 last, 1 peak, 2 rms). The input arrives
+ * already mixed to one channel by the browser. A reading is taken every "interval" from the moment
+ * the gate rises (the first one at once in "last" mode). "last" is the sample at that moment; "peak"
+ * and "rms" summarise the frames since the previous reading and are posted at its end. A sample that
+ * is not a finite number counts as 0.
+ */
+class Poll extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: 'interval', defaultValue: 50, minValue: 5, maxValue: 60000, automationRate: 'k-rate' },
+      { name: 'active', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'mode', defaultValue: 0, minValue: 0, maxValue: 2, automationRate: 'k-rate' },
+    ];
+  }
+
+  constructor(options) {
+    super();
+    const given = (options && options.processorOptions) || {};
+    // Offline, the frame at which the render ends: a last message then says everything was sent.
+    this.endFrame = typeof given.endFrame === 'number' ? given.endFrame : Infinity;
+    this.armed = false;
+    this.stopped = false;
+    this.ended = false;
+    // Exact (fractional) frame of the last reading, so that an interval that is not a whole number
+    // of frames keeps its rate.
+    this.lastTick = 0;
+    this.peak = 0;
+    this.sum = 0;
+    this.count = 0;
+    this.port.onmessage = (event) => {
+      if (event.data === 'stop') this.stopped = true;
+    };
+  }
+
+  process(inputs, outputs, parameters) {
+    if (this.stopped) return false;
+    const input = inputs[0];
+    const x = input && input.length > 0 ? input[0] : null;
+    const frames = x ? x.length : outputs[0][0] ? outputs[0][0].length : 128;
+    const start = currentFrame;
+    const end = start + frames;
+    // Offline the last block can run past the end of the render: nothing there is read.
+    const limit = Math.min(end, this.endFrame);
+
+    if (parameters.active[0] >= 0.5) {
+      const mode = Math.round(parameters.mode[0]);
+      // Held at 5 ms at the least here too: not every browser clamps a parameter to its range.
+      const interval = (Math.max(5, parameters.interval[0]) * sampleRate) / 1000;
+      if (!this.armed) {
+        this.armed = true;
+        this.lastTick = start - interval;
+        this.peak = 0;
+        this.sum = 0;
+        this.count = 0;
+        // Peak and rms report what came before a reading: their first one is an interval from now.
+        if (mode !== 0) this.lastTick = start;
+      }
+      let i = 0;
+      for (;;) {
+        const due = this.lastTick + interval;
+        // A reading already late (the interval was just shortened) is taken at the next frame.
+        const tick = Math.max(Math.ceil(due), start + i);
+        const stop = Math.min(tick, end) - start;
+        if (mode !== 0) {
+          for (; i < stop; i++) {
+            const v = x ? x[i] : 0;
+            const s = v - v === 0 ? v : 0;
+            const a = s < 0 ? -s : s;
+            if (a > this.peak) this.peak = a;
+            this.sum += s * s;
+            this.count++;
+          }
+        }
+        if (tick >= limit) break;
+        i = tick - start;
+        let value = 0;
+        if (mode === 0) {
+          const v = x ? x[i] : 0;
+          value = v - v === 0 ? v : 0;
+        } else if (mode === 1) value = this.peak;
+        else value = this.count > 0 ? Math.sqrt(this.sum / this.count) : 0;
+        this.port.postMessage({ time: tick / sampleRate, value });
+        this.peak = 0;
+        this.sum = 0;
+        this.count = 0;
+        this.lastTick = tick >= due ? due : tick;
+      }
+    } else {
+      this.armed = false;
+    }
+
+    if (!this.ended && end >= this.endFrame) {
+      this.ended = true;
+      this.port.postMessage({ end: true });
+    }
+    return true;
+  }
+}
+registerProcessor('${POLL}', Poll);
 `;

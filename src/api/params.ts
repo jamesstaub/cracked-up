@@ -61,8 +61,9 @@ export interface NumberParamMeta extends ParamMetaBase {
    * With `sync`, what the note length means. 'seconds' (the default): the parameter is that many
    * seconds long (a delay's time). 'period': the length is one cycle of a rate, so the parameter is
    * 1 divided by its seconds, in Hz (an lfo's frequency: '1/4' is one cycle per quarter note).
+   * 'ms': the parameter is that many milliseconds long (a poll's interval).
    */
-  readonly syncAs?: 'seconds' | 'period';
+  readonly syncAs?: 'seconds' | 'period' | 'ms';
 }
 
 export interface BooleanParamMeta extends ParamMetaBase {
@@ -86,7 +87,7 @@ export type ParamMetaInput =
       unit?: Unit;
       curve?: Curve;
       sync?: boolean;
-      syncAs?: 'seconds' | 'period';
+      syncAs?: 'seconds' | 'period' | 'ms';
     })
   | (Omit<BooleanParamMeta, 'name' | 'rate' | 'kind'> & { kind?: 'boolean'; rate?: ParamRate })
   | (Omit<ChoiceParamMeta, 'name' | 'rate' | 'kind'> & { kind?: 'choice'; rate?: ParamRate });

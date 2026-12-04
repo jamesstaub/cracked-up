@@ -36,6 +36,31 @@ export function exampleFor(info: NodeTypeInfo): string {
       `});`
     );
   }
+  if (type === 'poll') {
+    return (
+      `// 1. Follow an lfo on screen. The poll sits in the lfo's path to the filter and passes it on unchanged.\n` +
+      `__().sampler({ id: 'hit', buffer: 'kick' }).lowpass({ id: 'tone', frequency: 900 }).to('main');\n` +
+      `__().lfo({ id: 'sweep', frequency: '1/2', depth: 700 }).poll({ id: 'watch', interval: 40 }).modulate('#tone', 'frequency');\n` +
+      `__('#watch').first().on('value', (value, time) => {\n` +
+      `  const bar = document.querySelector('#bar'); // any element of your page\n` +
+      `  if (bar instanceof HTMLElement) bar.style.width = 50 + value / 14 + '%';\n` +
+      `});\n` +
+      `__.transport.every('1/4', () => __('#hit').trigger());\n` +
+      `\n` +
+      `// 2. An envelope follower changes the notes. Squaring the signal (it drives its own gain) and\n` +
+      `// lowpassing it gives its loudness; each step reads the latest value.\n` +
+      `const hats = __().sampler({ id: 'hat', buffer: 'hat' });\n` +
+      `hats.gain({ id: 'square', gain: 0 }).lowpass(15).poll({ id: 'env', interval: '1/32' });\n` +
+      `hats.modulate('#square', 'gain');\n` +
+      `hats.gain(0.3).to('main');\n` +
+      `__().polysynth({ id: 'lead', release: 0.1 }).gain(0.3).to('main');\n` +
+      `__.transport.every('1/16', () => __('#hat').trigger());\n` +
+      `__.transport.sequence('follow', { steps: 8, step: '1/8' }, () => {\n` +
+      `  const level = __('#env').first().value;\n` +
+      `  __('#lead').trigger({ pitch: 60 + Math.round(level * 24), duration: 0.1 });\n` +
+      `});`
+    );
+  }
   if (type === 'input') {
     return `// Asks for the microphone. Use headphones, or the speakers will feed back.\n__().input().delay(0.3).gain(0.5).to('main');`;
   }

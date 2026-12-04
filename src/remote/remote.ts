@@ -439,6 +439,22 @@ class RemoteNode implements Selectable {
     return into;
   }
 
+  /** The latest reading of a poll (0 before the first); null for other nodes. */
+  get value(): number | null {
+    return this.info.readsSignal ? (this.remote.latest.get(this.id) ?? 0) : null;
+  }
+
+  on(event: 'value', listener: (value: number, time: number) => void): () => void {
+    if (event !== 'value' || !this.info.readsSignal) {
+      throw new CrackedUpError(
+        'invalid-command',
+        `${this.type} "${this.id}" has no "${String(event)}" event. Only a poll gives readings.`,
+        { nodeId: this.id },
+      );
+    }
+    return this.remote.listen(this.id, listener);
+  }
+
   /** Voices are counted where the audio is: on the host. */
   activeVoices(): number {
     return 0;
@@ -790,7 +806,8 @@ class RemoteChain {
     const node = this.remote.createNode(type, init);
     try {
       for (const previous of this.tailSources) {
-        const modulates = previous instanceof RemoteNode ? previous.modulates : null;
+        const modulates =
+          previous instanceof RemoteNode && !node.info.takesSignal ? previous.modulates : null;
         if (modulates !== null) node.param(modulates);
         this.remote.addEdge(
           this.remote.refOf(previous),
@@ -986,6 +1003,12 @@ class RemoteImpl {
   private inserts = new Map<string, string[]>();
   private autoIds = new Map<string, number>();
   private sequences = new Map<string, RemoteSequence>();
+  /** Listeners of poll readings, by node id. Replaced by each build, like sequences. */
+  private valueListeners = new Map<string, Set<(value: number, time: number) => void>>();
+  /** The latest reading of each poll the host has sent, by node id. */
+  readonly latest = new Map<string, number>();
+  /** The list last sent in a `watch` message, as text. */
+  private watching = '[]';
   transportState: TransportSnapshot;
   private scopeName: string;
 
@@ -1174,6 +1197,37 @@ class RemoteImpl {
     this.queueFlush();
   }
 
+  /** Adds a poll listener. The host is told which nodes are listened to, once a turn. */
+  listen(id: string, listener: (value: number, time: number) => void): () => void {
+    if (this.outer) {
+      throw new CrackedUpError(
+        'unsupported',
+        `A poll inside a macro cannot be listened to from a script in a sandbox ("${id}"): put it outside the macro.`,
+        { nodeId: id },
+      );
+    }
+    let set = this.valueListeners.get(id);
+    if (!set) this.valueListeners.set(id, (set = new Set()));
+    set.add(listener);
+    this.queueFlush();
+    return () => {
+      const current = this.valueListeners.get(id);
+      current?.delete(listener);
+      if (current?.size === 0) this.valueListeners.delete(id);
+      this.queueFlush();
+    };
+  }
+
+  /** Tells the host which polls to send readings for, when that has changed. */
+  private syncWatch(): void {
+    if (this.declared) return;
+    const nodes = [...this.valueListeners.keys()].sort();
+    const text = JSON.stringify(nodes);
+    if (text === this.watching) return;
+    this.watching = text;
+    this.options.send({ type: 'watch', nodes });
+  }
+
   private markDirty(): void {
     this.dirty = true;
     this.queueFlush();
@@ -1194,13 +1248,17 @@ class RemoteImpl {
     const definitions = this.definitions;
     this.definitions = [];
     for (const macro of definitions) this.options.send({ type: 'define', macro });
-    if (!this.dirty && this.early.length === 0 && this.late.length === 0) return;
+    if (!this.dirty && this.early.length === 0 && this.late.length === 0) {
+      this.syncWatch();
+      return;
+    }
     const apply: Command[] = this.dirty ? [{ op: 'apply', graph: this.describe() }] : [];
     const commands = [...this.early, ...apply, ...this.late];
     this.early = [];
     this.late = [];
     this.dirty = false;
     this.options.send({ type: 'commands', commands, ...(build === undefined ? {} : { build }) });
+    this.syncWatch();
   }
 
   // --- Selecting and building ---------------------------------------------------------------------
@@ -1647,6 +1705,7 @@ class RemoteImpl {
       autoIds: this.autoIds,
       sequences: new Map(this.sequences),
       onces: new Map(this.onces),
+      valueListeners: this.valueListeners,
       autoNames: this.autoNames,
       buses: new Map(this.buses),
       transport: this.transportState,
@@ -1659,6 +1718,7 @@ class RemoteImpl {
     this.inserts = new Map();
     this.autoIds = new Map();
     this.autoNames = new Map();
+    this.valueListeners = new Map();
     this.instances = new Map();
     this.previousInstances = saved.instances;
     this.declared = new Set();
@@ -1671,6 +1731,7 @@ class RemoteImpl {
         autoIds: saved.autoIds,
         sequences: saved.sequences,
         onces: saved.onces,
+        valueListeners: saved.valueListeners,
         autoNames: saved.autoNames,
         buses: saved.buses,
         instances: saved.instances,
@@ -1682,6 +1743,7 @@ class RemoteImpl {
       this.types.clear();
       for (const [type, info] of saved.types) this.types.set(type, info);
       this.dirty = false;
+      this.queueFlush();
     };
     try {
       fn(this.$);
@@ -1870,6 +1932,25 @@ class RemoteImpl {
           this.eventTime = null;
         }
         // Send now: the commands have to reach the host before the event's time.
+        this.flush();
+        return;
+      }
+      case 'values': {
+        for (const reading of message.readings) {
+          this.latest.set(reading.node, reading.value);
+          for (const listener of [...(this.valueListeners.get(reading.node) ?? [])]) {
+            try {
+              listener(reading.value, reading.time);
+            } catch (thrown) {
+              this.reportError({
+                code: 'callback',
+                message: thrown instanceof Error ? thrown.message : String(thrown),
+                nodeId: reading.node,
+              });
+            }
+          }
+        }
+        // What a listener asked for goes to the host now, as after a sequence callback.
         this.flush();
         return;
       }

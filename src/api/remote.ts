@@ -20,6 +20,9 @@
  * - Sequences: the remote sends the sequence's options; the callback stays in the sandbox. The host's
  *   transport sends each event ahead of time, the sandbox runs the callback, and the commands it
  *   produces default to the event's time. The round trip must fit inside the transport's look-ahead.
+ *   `poll` readings (`node.on('value')`) cross as `values` messages, for the nodes named in a `watch`
+ *   message, batched and rate-capped by the host. The script's listeners are replaced by each
+ *   `remote.build()`, as the host's are by `scope.build()`.
  *   Step listeners (`sequence.on('step')`, `transport.on('step')`) are the host's: added there to the
  *   sequence the remote declared (`scope.transport.get(name)`), they run before the event is sent.
  *   In the sandbox both throw `unsupported`; steps are not sent across for them.
@@ -112,7 +115,12 @@ export type RemoteMessage =
        */
       build?: number;
     }
-  | { type: 'define'; macro: RemoteMacroData };
+  | { type: 'define'; macro: RemoteMacroData }
+  /**
+   * The ids of the `poll` nodes the script listens to (`node.on('value')`), always the whole list.
+   * The host sends readings for these and no others. At most `MAX_WATCHED` are honoured.
+   */
+  | { type: 'watch'; nodes: readonly string[] };
 
 /** Host to sandbox. */
 export type HostMessage =
@@ -133,6 +141,15 @@ export type HostMessage =
   | { type: 'snapshot'; snapshot: ScopeSnapshot }
   /** Something the remote sent could not be applied. */
   | { type: 'error'; error: RemoteError }
+  /**
+   * Readings of watched `poll` nodes, oldest first. The host sends at most one of these every 20 ms,
+   * with at most 64 readings: when more arrive in that time the oldest are dropped, so a script
+   * cannot make the host send a flood, and a slow script is not buried.
+   */
+  | {
+      type: 'values';
+      readings: readonly { node: string; value: number; time: number }[];
+    }
   /**
    * The answer to a `remote.build()`. With `ok: false` nothing of it was applied (the reasons were
    * sent as `error` messages first), and the remote goes back to what it held before that build.

@@ -29,6 +29,12 @@ const bufferInfo = (ref: BufferRef): BufferInfo => ({
   slices: [...ref.slices],
 });
 
+/** Most poll nodes one remote may listen to. */
+const MAX_WATCHED = 64;
+/** The least time between two `values` messages, and the most readings in one. */
+const VALUES_EVERY_MS = 20;
+const VALUES_MAX = 64;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -93,6 +99,40 @@ export function linkRemote(scope: Scope, options: LinkOptions): Link {
     });
   };
 
+  // Poll readings the script listens to: batched, at most one message per VALUES_EVERY_MS, and at
+  // most VALUES_MAX readings in it (the oldest are dropped), whatever the polls' own rates.
+  const wanted = new Set<string>();
+  const watching = new Map<string, { node: Node; off: () => void }>();
+  let readings: { node: string; value: number; time: number }[] = [];
+  let valuesTimer: ReturnType<typeof setTimeout> | null = null;
+  const sendValues = (): void => {
+    valuesTimer = null;
+    if (readings.length === 0) return;
+    const batch = readings;
+    readings = [];
+    send({ type: 'values', readings: batch });
+  };
+  const syncWatching = (): void => {
+    const found = new Map<string, Node>();
+    for (const node of scope.select('*').nodes) {
+      if (wanted.has(node.id) && node.type !== undefined) found.set(node.id, node);
+    }
+    for (const [id, entry] of [...watching]) {
+      if (found.get(id) === entry.node) continue;
+      entry.off();
+      watching.delete(id);
+    }
+    for (const [id, node] of found) {
+      if (watching.has(id) || node.value === null) continue;
+      const off = node.on('value', (value, time) => {
+        readings.push({ node: id, value, time });
+        if (readings.length > VALUES_MAX) readings.splice(0, readings.length - VALUES_MAX);
+        valuesTimer ??= setTimeout(sendValues, VALUES_EVERY_MS);
+      });
+      watching.set(id, { node, off });
+    }
+  };
+
   const sendTransport = (): void => send({ type: 'transport', transport: transportSnapshot() });
 
   const unsubscribe = [
@@ -120,6 +160,8 @@ export function linkRemote(scope: Scope, options: LinkOptions): Link {
       snapshotPending = true;
       queueFlush();
     }),
+    scope.on('node:added', syncWatching),
+    scope.on('node:removed', syncWatching),
     scope.on('node:removed', () => {
       if (applying) return;
       snapshotPending = true;
@@ -366,6 +408,16 @@ export function linkRemote(scope: Scope, options: LinkOptions): Link {
         }
         return;
       }
+      if (message.type === 'watch') {
+        wanted.clear();
+        if (Array.isArray(message.nodes)) {
+          for (const id of message.nodes.slice(0, MAX_WATCHED)) {
+            if (typeof id === 'string') wanted.add(id);
+          }
+        }
+        syncWatching();
+        return;
+      }
       if (message.type !== 'commands' || !Array.isArray(message.commands)) {
         sendError({ code: 'invalid-command', message: 'Unknown message from the remote.' });
         return;
@@ -395,6 +447,9 @@ export function linkRemote(scope: Scope, options: LinkOptions): Link {
       if (disposed) return;
       disposed = true;
       for (const off of unsubscribe) off();
+      for (const entry of watching.values()) entry.off();
+      watching.clear();
+      if (valuesTimer !== null) clearTimeout(valuesTimer);
       for (const name of sequences) scope.transport.clear(name);
       sequences.clear();
       for (const off of onces.values()) off();

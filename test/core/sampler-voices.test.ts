@@ -114,7 +114,8 @@ describe('sampler parameter changes on sounding voices', () => {
       s.trigger({ at: 0 });
       s.set({ loop: false }, { at: 0.3 });
     });
-    expect(fast[at(0.49)]).toBe(1);
+    // Resampling at another speed may overshoot a flat buffer a little (Firefox: 1.0007), so "sounding" is near 1.
+    expect(fast[at(0.49)]).toBeCloseTo(1, 2);
     expect(fast[at(0.52)]).toBe(0);
     // slowed to 1 at 0.4 s: 0.1 s in the sound at 0.3, 0.2 s more at 2x, then 0.2 s left at 1x
     const slowed = await render(ones(0.5), { loop: true, speed: 2 }, (s) => {
@@ -122,7 +123,7 @@ describe('sampler parameter changes on sounding voices', () => {
       s.set({ loop: false }, { at: 0.3 });
       s.set({ speed: 1 }, { at: 0.4 });
     });
-    expect(slowed[at(0.59)]).toBe(1);
+    expect(slowed[at(0.59)]).toBeCloseTo(1, 2);
     expect(slowed[at(0.62)]).toBe(0);
   });
 

@@ -1539,7 +1539,101 @@ export const smooth = defineNode({
       };
     },
   });
-}`}],native:[`OscillatorNode`,`GainNode`]},recorder:{parts:[{file:`src/nodes/recording.ts`,line:72,endLine:167,code:`export const recorder = defineNode({
+}`}],native:[`OscillatorNode`,`GainNode`]},poll:{parts:[{file:`src/nodes/poll.ts`,line:10,endLine:104,code:`export const poll = defineNode({
+  type: 'poll',
+  category: 'utility',
+  description:
+    "Reads the signal passing through it at a fixed rate and gives the readings to your code, like Max's snapshot~: \`__('#watch').on('value', (value, time) => ...)\`, or \`__('#watch').value\` for the latest. The signal continues unchanged, so put it anywhere in a chain, or at the end of one: \`__().lfo().poll({ id: 'watch' })\`. Use it to make a screen element follow an lfo, or to let an envelope follower change a sequence. A signal with several channels is mixed down to one for reading (the channels averaged); a reading that is not a finite number counts as 0. It keeps reading while audio runs, whether or not the transport is.",
+  readsSignal: true,
+  takesSignal: true,
+  params: {
+    interval: {
+      default: 50,
+      min: 5,
+      max: 5000,
+      unit: 'ms',
+      curve: 'exp',
+      sync: true,
+      syncAs: 'ms',
+      description:
+        "Milliseconds between readings, or a note length such as '1/16' that follows the tempo. 5 at the least: a shorter time is held at 5.",
+    },
+    mode: {
+      default: 'last',
+      choices: ['last', 'peak', 'rms'],
+      rate: 'control',
+      description:
+        "What a reading is. 'last': the sample at that moment, like snapshot~. 'peak': the largest size the signal reached since the previous reading. 'rms': its average power since then (the root mean square), which follows loudness. The time of a 'peak' or 'rms' reading is the end of the interval it covers.",
+    },
+    active: {
+      default: true,
+      rate: 'control',
+      description:
+        'false stops the readings, and the signal still passes. Turning it on again starts a new interval at once.',
+    },
+  },
+  build(context) {
+    const audio = context.audio;
+    const offline = isOffline(audio);
+    const node = context.worklet(POLL, {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+      // Mixed to one channel by the browser before it reaches the processor.
+      channelCount: 1,
+      channelCountMode: 'explicit',
+      channelInterpretation: 'speakers',
+      processorOptions: offline ? { endFrame: audio.length } : {},
+    });
+    const active = node.parameters.get('active')!;
+    const mode = node.parameters.get('mode')!;
+    active.value = context.value('active', 0) === false ? 0 : 1;
+    mode.value = Math.max(0, MODES.indexOf(context.value('mode', 0) as (typeof MODES)[number]));
+
+    // The signal passes through a gain of exactly 1, so it is unchanged to the bit. The processor
+    // listens on the side, and its (silent) output goes to the destination through a gain of 0: a
+    // worklet whose output goes nowhere may not be run by the browser, and this way a poll at the
+    // end of a chain keeps reading.
+    const through = new GainNode(audio);
+    const silent = new GainNode(audio, { gain: 0 });
+    through.connect(node);
+    node.connect(silent).connect(audio.destination);
+
+    let finished: () => void = () => undefined;
+    // Offline, the end of the render says every reading has been delivered (see \`engine.render()\`).
+    if (offline) context.whenRendered(new Promise<void>((resolve) => (finished = resolve)));
+
+    node.port.onmessage = (event: MessageEvent) => {
+      const message = event.data as { time?: number; value?: number; end?: boolean };
+      if (message.end) finished();
+      else if (typeof message.time === 'number' && typeof message.value === 'number') {
+        context.emitValue(message.value, message.time);
+      }
+    };
+
+    return {
+      input: through,
+      output: through,
+      params: {
+        interval: node.parameters.get('interval')!,
+        mode(value, at) {
+          mode.setValueAtTime(Math.max(0, MODES.indexOf(value as (typeof MODES)[number])), at);
+        },
+        active(value, at) {
+          active.setValueAtTime(value === false ? 0 : 1, at);
+        },
+      },
+      dispose() {
+        node.port.onmessage = null;
+        node.port.postMessage('stop');
+        finished();
+        through.disconnect();
+        node.disconnect();
+        silent.disconnect();
+      },
+    };
+  },
+});`}],native:[`GainNode`]},recorder:{parts:[{file:`src/nodes/recording.ts`,line:72,endLine:167,code:`export const recorder = defineNode({
   type: 'recorder',
   category: 'io',
   description:
@@ -1935,7 +2029,7 @@ export const smooth = defineNode({
       },
     };
   },
-});`}],native:[`GainNode`,`ConvolverNode`]},sampler:{parts:[{file:`src/nodes/sampler.ts`,line:132,endLine:506,code:`/**
+});`}],native:[`GainNode`,`ConvolverNode`]},sampler:{parts:[{file:`src/nodes/sampler.ts`,line:263,endLine:690,code:`/**
  * Plays a buffer. Every trigger starts a new one-shot voice, so there is nothing to stop or rewind
  * between hits, and voices clean up after themselves when they end.
  */
@@ -1943,7 +2037,7 @@ export const sampler = defineNode({
   type: 'sampler',
   category: 'source',
   description:
-    'Plays a recorded sound each time it is triggered. Every trigger starts a new voice, so nothing needs stopping or rewinding between hits. Silent until it has a buffer. A voice takes start, end, loop, loopStart, loopEnd, reverse and slice as they are when it is triggered; only speed, gain and a loop switched off reach voices already sounding.',
+    'Plays a recorded sound each time it is triggered. Every trigger starts a new voice, so nothing needs stopping or rewinding between hits. Silent until it has a buffer. A voice takes start, end, loop, loopStart, loopEnd, reverse, slice, fadeIn, fadeOut and fadeShape as they are when it is triggered; only speed, gain and a loop switched off reach voices already sounding. Every voice fades in and out over a few milliseconds, so a cut or the edge of a region does not click (fadeIn: 0, fadeOut: 0 turn that off).',
   options: {
     buffer: {
       type: 'string | AudioBuffer | BufferRef',
@@ -1961,7 +2055,7 @@ export const sampler = defineNode({
       type: 'number',
       default: '16',
       description:
-        'Most voices sounding at once when choke is off (node.maxVoices; node.activeVoices() counts them). A trigger that would be one more cuts off the voice that started first, at the trigger time and without a fade; voices that have already ended or been stopped by then do not count.',
+        'Most voices sounding at once when choke is off (node.maxVoices; node.activeVoices() counts them). A trigger that would be one more cuts off the voice that started first, at the trigger time (it fades out over fadeOut); voices that have already ended, or been cut off (even if still fading out), by then do not count.',
     },
   },
   triggerOptions: {
@@ -2049,6 +2143,31 @@ export const sampler = defineNode({
       description:
         "Which slice a trigger plays, counting from 1, by the buffer's slice boundaries (wrapping past the last). 0 plays the region from start to end. Set it on each step to play a loop's slices in a new order. A trigger's own slice option (counting from 0) wins. Read when a voice is triggered.",
     },
+    fadeIn: {
+      default: 0.002,
+      min: 0,
+      max: 0.5,
+      unit: 'seconds',
+      rate: 'control',
+      description:
+        "Seconds a voice takes to fade in from silence when it starts, so a region that begins in the middle of a sound does not click. 2 ms by default: too short to hear as a fade. 0 starts the voice with no fade at all. 0.02 to 0.1 makes a window for grains. Shortened to half the voice's length when the voice is shorter than the two fades together. Read when a voice is triggered; a trigger's own fadeIn wins.",
+    },
+    fadeOut: {
+      default: 0.005,
+      min: 0,
+      max: 0.5,
+      unit: 'seconds',
+      rate: 'control',
+      description:
+        "Seconds a voice takes to fade out, ending where the voice ends (the end of its region at its speed, its duration, a loop switched off) or, for a voice that is cut off (a trigger that chokes it, release(), the voice limit, a stop), starting at the cut. 5 ms by default. 0 ends the voice at once. Shortened to half the voice's length for a short voice. Read when a voice is triggered; a trigger's own fadeOut wins.",
+    },
+    fadeShape: {
+      default: 'linear',
+      choices: ['linear', 'hann'],
+      rate: 'control',
+      description:
+        "The curve of both fades. 'linear' is a straight line. 'hann' is a raised cosine: smoother at both ends, the usual window for short grains. Read when a voice is triggered; a trigger's own fadeShape wins.",
+    },
     gain: {
       default: 1,
       min: 0,
@@ -2084,7 +2203,7 @@ export const sampler = defineNode({
      */
     const endLoop = (voice: Voice, at: number) => {
       const time = Math.max(at, voice.startTime);
-      if (time >= voice.stopTime || time >= voice.loopOffAt) return;
+      if (time >= voice.limit || time >= voice.loopOffAt) return;
       const previous = voice.parts[voice.parts.length - 1]!;
       const place = wrapped(voice, voice.from + playedBetween(voice, voice.startTime, time));
       const rest = voice.from + voice.length - place;
@@ -2105,6 +2224,8 @@ export const sampler = defineNode({
       voice.parts.push(part);
       if (Number.isFinite(voice.stopTime)) source.stop(voice.stopTime);
       watch(voice, part);
+      // The voice now has an end, and fades out before it.
+      plan(voice);
     };
 
     /** Takes the voice out of the set once its last source has ended. */
@@ -2133,8 +2254,13 @@ export const sampler = defineNode({
             for (const part of voice.parts)
               part.source.playbackRate.setValueAtTime(value as number, at);
             noteRate(voice, value as number, at, context.audio.sampleRate);
+            // The end of the region comes sooner or later: its fade-out moves with it.
+            plan(voice);
           }
         },
+        fadeIn() {},
+        fadeOut() {},
+        fadeShape() {},
         start() {},
         end() {},
         // Turned off, each voice that is looping plays on from where it is to the end of its region and
@@ -2231,12 +2357,22 @@ export const sampler = defineNode({
         }
 
         const speed = number('speed');
+        const fadeIn = Math.max(0, number('fadeIn'));
+        const fadeOut = Math.max(0, number('fadeOut'));
+        const shape =
+          typeof options['fadeShape'] === 'string'
+            ? options['fadeShape']
+            : (context.value('fadeShape', at) as string);
         const source = new AudioBufferSourceNode(context.audio, {
           buffer: reverse ? reversed(buffer) : buffer,
           playbackRate: speed,
         });
         const velocity = typeof options['velocity'] === 'number' ? options['velocity'] : 1;
-        const level = velocity === 1 ? null : new GainNode(context.audio, { gain: velocity });
+        // A node for what is particular to the voice: its velocity and its fades. With neither it is left out.
+        const level =
+          velocity === 1 && fadeIn === 0 && fadeOut === 0
+            ? null
+            : new GainNode(context.audio, { gain: fadeIn > 0 ? 0 : velocity });
         if (level) {
           source.connect(level);
           level.connect(out);
@@ -2260,9 +2396,18 @@ export const sampler = defineNode({
         const voice: Voice = {
           parts: [part],
           sink: level ?? out,
+          gain: level?.gain ?? null,
+          level: velocity,
+          fadeIn,
+          fadeOut,
+          fadeShape: shape,
+          plannedStop: Infinity,
+          cutFrom: Infinity,
+          tail: 0,
           own: given,
           startTime: at,
           stopTime: Infinity,
+          limit: Infinity,
           from,
           length,
           loop: repeats,
@@ -2272,7 +2417,9 @@ export const sampler = defineNode({
           times: [at],
           rates: [speed],
         };
-        if (typeof options['duration'] === 'number') stopVoice(voice, at + options['duration']);
+        if (typeof options['duration'] === 'number')
+          stopVoice(voice, at + options['duration'], true);
+        plan(voice);
         voices.add(voice);
         watch(voice, part);
       },

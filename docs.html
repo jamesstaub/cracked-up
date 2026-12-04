@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>cracked-up docs</title>
-    <script type="module" crossorigin src="./assets/docs-DGUlKEZ8.js"></script>
+    <script type="module" crossorigin src="./assets/docs-BTUtJqdQ.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="./assets/sequence-options-D4PX2vo9.js">
-    <link rel="modulepreload" crossorigin href="./assets/engine-D0zMjqt9.js">
+    <link rel="modulepreload" crossorigin href="./assets/sequence-options-D5J3L9uP.js">
+    <link rel="modulepreload" crossorigin href="./assets/engine-BRF97XS7.js">
     <link rel="modulepreload" crossorigin href="./assets/api-docs-DR75MUEO.js">
     <link rel="modulepreload" crossorigin href="./assets/interaction-CUygnLWq.js">
-    <link rel="modulepreload" crossorigin href="./assets/helper-docs-CF4rR4oj.js">
+    <link rel="modulepreload" crossorigin href="./assets/helper-docs-DkpwWQsP.js">
     <link rel="modulepreload" crossorigin href="./assets/highlight-Df64llIk.js">
     <link rel="stylesheet" crossorigin href="./assets/style-CsCXqhC_.css">
   </head>
@@ -1165,6 +1165,79 @@ __.transport.every('1/2', () =&gt; __('#held').trigger({ duration: 0.3 }));</cod
           >.
         </p>
 
+        <h3 id="voice-fades">Fades, and what reaches a voice that is sounding</h3>
+        <p>
+          Every voice fades in over <code>fadeIn</code> (2 ms by default) and out over
+          <code>fadeOut</code> (5 ms), so a region that starts or ends in the middle of a sound, a
+          voice cut by <code>release()</code>, by a trigger that chokes it or by the
+          <code>voices</code> limit, and a stop, do not click. A voice that ends on its own fades
+          out so that the fade finishes where its region ends at its speed, or at its
+          <code>duration</code>, or when a loop is switched off; a voice that is cut off starts to
+          fade at the moment it is cut, and a voice cut while it is still fading in fades out from
+          the level it had reached. A loop does not fade at each turn, only when it ends. A fade
+          longer than half the voice is shortened, so the two meet.
+          <code>fadeIn: 0, fadeOut: 0</code> is the old hard edge, to the sample (and the sampler
+          then makes no extra node per voice). A voice in its fade-out after a cut no longer counts
+          towards the <code>voices</code> limit or <code>activeVoices()</code>, so fades never push
+          the number of voices above the limit for longer than the fade lasts.
+        </p>
+        <p>
+          <code>fadeShape</code> is <code>'linear'</code> or <code>'hann'</code>, a raised cosine,
+          the usual window for short grains. All three can be given to a trigger as well as to the
+          node. What a change reaches:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reaches voices already sounding</th>
+                <th>Read when a voice is triggered</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>speed</code> (except a voice triggered with its own), <code>gain</code>, a
+                  <code>loop</code> switched off
+                </td>
+                <td>
+                  <code>start</code>, <code>end</code>, <code>loop</code>, <code>loopStart</code>,
+                  <code>loopEnd</code>, <code>reverse</code>, <code>slice</code>,
+                  <code>fadeIn</code>, <code>fadeOut</code>, <code>fadeShape</code>, and a trigger's
+                  <code>velocity</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Short overlapping voices make <em>grains</em>. This plays about 40 a second of 20 to 200
+          ms, each with its own start and speed, from a fast sequence that reads a
+          <a href="#poll">poll</a> (an envelope follower on a hat loop) to choose where in the sound
+          each grain starts:
+        </p>
+        <pre><code>// An envelope follower on the loop that plays: its loudness, 0 to 1.
+const hats = __().sampler({ id: 'hat', buffer: 'hat' });
+hats.gain({ id: 'square', gain: 0 }).lowpass(15).poll({ id: 'env', interval: '1/32' });
+hats.modulate('#square', 'gain');
+hats.gain(0.3).to('main');
+__.transport.every('1/8', () =&gt; __('#hat').trigger());
+
+// The grains: choke off so they overlap, voices high enough for the overlap.
+__().sampler({ id: 'grain', buffer: 'snare', choke: false, voices: 24, fadeShape: 'hann' }).gain(0.3).to('main');
+__.transport.sequence('grains', { steps: 1, step: '1/32' }, (ev) =&gt; {
+  const level = __('#env').first().value;
+  const length = 0.02 + level * 0.18;          // louder, longer grains
+  const start = Math.random() * 0.1;
+  __('#grain').trigger({
+    start,
+    end: start + length,
+    speed: 0.75 + Math.random() * 0.75,
+    fadeIn: length / 3,
+    fadeOut: length / 3,
+  });
+});</code></pre>
+
         <h3 id="swap-buffer">Another sound for the same sampler</h3>
         <p>
           <code>setOption('buffer', ...)</code> points a sampler at another sound and leaves the
@@ -1986,6 +2059,74 @@ const file = new Blob([encodeWav(mix, { bitDepth: 24 })], { type: 'audio/wav' })
           recording or render.
         </p>
 
+        <h2 id="poll">Reading a signal: <code>poll</code> (experimental)</h2>
+        <p>
+          A <code>poll</code> node reads the signal passing through it at a fixed rate and hands the
+          readings to your code as ordinary events, like Max's <code>snapshot~</code>. The signal
+          carries on unchanged, so a poll can sit anywhere in a chain, or at the end of one. It is
+          named <code>poll</code> because a saved set of control values is already a snapshot.
+        </p>
+        <ul>
+          <li>
+            <code>node.on('value', (value, time) =&gt; ...)</code> is called for each reading.
+            <code>time</code> is the audio-clock time the value is of, so it is already in the past
+            when your code runs. It returns a function that removes the listener.
+          </li>
+          <li>
+            <code>node.value</code> is the latest reading (0 before the first), for code that reads
+            it on its own schedule: an animation frame, or a sequence step.
+          </li>
+          <li>
+            <code>interval</code> is in milliseconds (5 at the least, 50 by default) or a note
+            length such as <code>'1/16'</code> that follows the tempo. <code>mode</code> is
+            <code>'last'</code> (the sample at that moment), <code>'peak'</code> or
+            <code>'rms'</code> (the largest size, or the loudness, since the previous reading).
+            <code>active: false</code> stops the readings.
+          </li>
+          <li>
+            A signal with several channels is read as the average of its channels. A value that is
+            not a finite number (NaN, infinity) is read as 0. It keeps reading while audio runs,
+            with the transport stopped too.
+          </li>
+        </ul>
+        <p>To make something on the page follow an lfo, put the poll in the lfo's path:</p>
+        <pre><code>__().sampler({ id: 'hit', buffer: 'kick' }).lowpass({ id: 'tone', frequency: 900 }).to('main');
+__().lfo({ id: 'sweep', frequency: '1/2', depth: 700 })
+  .poll({ id: 'watch', interval: 40 })
+  .modulate('#tone', 'frequency');
+
+__('#watch').first().on('value', (value, time) =&gt; {
+  const bar = document.querySelector('#bar');
+  if (bar instanceof HTMLElement) bar.style.width = 50 + value / 14 + '%';
+});
+__.transport.every('1/4', () =&gt; __('#hit').trigger());</code></pre>
+        <p>
+          That is also how to watch what drives a parameter: poll the modulator chain that feeds it,
+          as above. (There is no separate way to read a parameter's computed value;
+          <code>param.value</code> is its base value without the modulation.) An envelope follower
+          needs no node of its own: a signal sent into a gain node's own <code>gain</code> parameter
+          squares it, and a lowpass after that smooths it. Read it in a step to let the sound change
+          the sequence:
+        </p>
+        <pre><code>const hats = __().sampler({ id: 'hat', buffer: 'hat' });
+hats.gain({ id: 'square', gain: 0 }).lowpass(15).poll({ id: 'env', interval: '1/32' });
+hats.modulate('#square', 'gain');
+hats.gain(0.3).to('main');
+__().polysynth({ id: 'lead', release: 0.1 }).gain(0.3).to('main');
+
+__.transport.every('1/16', () =&gt; __('#hat').trigger());
+__.transport.sequence('follow', { steps: 8, step: '1/8' }, () =&gt; {
+  const level = __('#env').first().value;
+  __('#lead').trigger({ pitch: 60 + Math.round(level * 24), duration: 0.1 });
+});</code></pre>
+        <p>
+          Listeners added while code runs inside <code>build</code> belong to that run: running the
+          code again replaces them, so listeners never add up. In an offline render,
+          <code>engine.render()</code> waits until every reading has been delivered. In a sandboxed
+          script, <code>node.on('value')</code> works too: the host sends readings in batches, at
+          most 50 batches a second of 64 readings, dropping the oldest if more arrive.
+        </p>
+
         <h2 id="midi">MIDI</h2>
         <p>
           MIDI lives in its own part of the library, <code>cracked-up/midi</code>, and belongs to
@@ -2066,6 +2207,12 @@ follow.stop();   // go back to the transport's own tempo</code></pre>
           tempo can be re-run without fighting the clock. Timing is matched to what is heard, not to
           what has been computed: notes and clock sent out are delayed by the audio output's
           latency, so a drum machine and the page's own sound line up at the speakers.
+        </p>
+        <p>
+          In time means heard in time: the transport's sound leaves the speakers together with the
+          incoming clock's beat, so the output latency is not part of <code>follow.error</code>. If
+          the output moves (a device reports late, or the output is changed), the transport is put
+          onto the clock at once.
         </p>
         <p>
           How tight is it? With a pretend clock whose pulses each arrive up to 1.5 milliseconds

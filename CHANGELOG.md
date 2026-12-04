@@ -55,8 +55,11 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
   latency. Pulses after the step were all later or earlier by that much, which the follower took for
   a phase error and, held to its smoothing, took three or more beats to close (pulses from before
   and after the step also spoiled the measured tempo). The same happens when the output device
-  changes. The follower now measures the step and puts the transport on the count at once, and
-  restarts its tempo measurement. The last report of the output position is kept when a later one is
+  changes (a busy machine's run showed a 41 ms step three seconds in). The follower now measures
+  the step and puts the transport on the count at once, and restarts its tempo measurement. A jump
+  onto the count (this, and the existing one for a gap of over a quarter beat) also lands where the
+  transport should be now rather than at the pulse's time, which is behind now by the output
+  latency, so it no longer leaves the transport off by that much and 3 to 6 beats of slow closing. The last report of the output position is kept when a later one is
   empty, which also steadies `sendClock` and event times at a context's start. `MidiTiming` has an
   optional `origin()` for custom conversions.
 

@@ -731,6 +731,9 @@ export function createMidi(
           get state() {
             return engine.transport.state;
           },
+          get now() {
+            return internals.resolveAt(undefined);
+          },
           toBeats: (time) => engine.transport.toBeats(time),
           drive: (bpm) => internals.transportImpl.driveTempo(bpm),
           start: (at, from) => {

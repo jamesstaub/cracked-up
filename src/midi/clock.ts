@@ -1,6 +1,8 @@
 /** What a clock follower steers. The MIDI module gives it the engine's transport. */
 export interface FollowTarget {
   readonly state: 'stopped' | 'started' | 'paused';
+  /** The audio time now. */
+  readonly now: number;
   /** The transport's position in beats at an audio time. */
   toBeats(time: number): number;
   /** Sets the tempo. */
@@ -147,7 +149,11 @@ export class ClockFollower {
     const gap = expected - this.target.toBeats(time);
     if (Math.abs(gap) > JUMP || this.realigning) {
       this.realigning = false;
-      this.target.seek(Math.max(0, expected));
+      // `expected` is the position at the pulse's time, which is a little before now (the pulse is
+      // what is heard, and heard audio is behind what is being computed), and a seek puts the
+      // transport there now. Seek to where it should be by now, or it comes back off by the difference.
+      const ahead = ((this.target.now - time) * this.bpm) / 60;
+      this.target.seek(Math.max(0, expected + ahead));
       this.target.drive(this.bpm);
       this.error = 0;
       return;

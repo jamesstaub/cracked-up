@@ -375,7 +375,8 @@ describe('following MIDI clock', () => {
     let time = first.end;
     let worst = 0;
     for (let pulse = 0; pulse < 3 * 24; pulse++, time += spacing) {
-      transport.now = time + step;
+      // Heard audio is behind what is being computed: the pulse's time is before now.
+      transport.now = time + step + 0.04;
       follower.pulse(time + step);
       // The clock itself did not move: only the pulses' times did, so the transport must follow them.
       if (pulse >= 24) {
@@ -608,13 +609,26 @@ describe('following MIDI clock', () => {
    * exact times, as a hardware port stamps them, but are delivered whenever the page's timer gets
    * round to it, which is what makes following harder than it looks.
    */
-  const followLive = async (reportsAfter: number): Promise<void> => {
+  const followLive = async (
+    reportsAfter: number,
+    step?: { after: number; by: number },
+  ): Promise<void> => {
     const context = new AudioContext();
     try {
       await context.resume();
       const asked = performance.now();
       const real = context.getOutputTimestamp.bind(context);
-      context.getOutputTimestamp = () => (performance.now() - asked < reportsAfter ? {} : real());
+      context.getOutputTimestamp = () => {
+        const waited = performance.now() - asked;
+        if (waited < reportsAfter) return {};
+        const stamp = real();
+        // A step in the pairing of the clocks part-way through, as a device that re-estimates its
+        // latency gives (seen in a busy machine's run: 41 ms, three seconds in).
+        if (step && waited > step.after && stamp.contextTime) {
+          return { ...stamp, contextTime: stamp.contextTime + step.by };
+        }
+        return stamp;
+      };
       const engine = await createEngine({ context });
       const input = new FakeInput('clock');
       const midi = createMidi(engine, new FakeAccess([input]));
@@ -644,7 +658,7 @@ describe('following MIDI clock', () => {
       expect(follow.bpm).toBeCloseTo(bpm, 0);
       const worst = Math.max(...gaps);
       console.log(
-        `live clock follow (output reported after ${reportsAfter} ms): worst gap ${(worst * 1000).toFixed(2)} ms over ${gaps.length} readings`,
+        `live clock follow (output reported after ${reportsAfter} ms${step ? `, stepped by ${step.by * 1000} ms` : ''}): worst gap ${(worst * 1000).toFixed(2)} ms over ${gaps.length} readings`,
       );
       expect(gaps.length).toBeGreaterThanOrEqual(8);
       expect(worst).toBeLessThan(0.005);
@@ -666,6 +680,14 @@ describe('following MIDI clock', () => {
       // The pairing of the two clocks first known a second in, tens of milliseconds from what had been
       // assumed: the transport moves onto the clock rather than staying off by the difference.
       await followLive(1000);
+    },
+  );
+
+  it.skipIf(!isChromium)(
+    'keeps a live transport on the clock when the pairing steps mid-run',
+    async () => {
+      // The heard position is 41 ms further back from 1.5 s in: the pulses' times move with it.
+      await followLive(0, { after: 1500, by: -0.041 });
     },
   );
 });

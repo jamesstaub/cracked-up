@@ -10,6 +10,8 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
 ### Added
 
 - **`poll` (experimental): read a signal from script code.** Its API may change in a later release, and a

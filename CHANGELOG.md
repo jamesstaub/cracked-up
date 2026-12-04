@@ -10,6 +10,12 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
 
 ## [Unreleased]
 
+### Fixed
+
+- **Docs: the bus examples played every drum on every step.** `transport.steps` calls its function
+  on every step, rests included, and six examples ignored the step's value. They now check it:
+  `(i, on) => on && __('#kick').trigger()`. The library's behaviour has not changed.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

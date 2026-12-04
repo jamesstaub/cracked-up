@@ -10,6 +10,8 @@ Write changes under "Unreleased" as you make them, grouped under Added, Changed,
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - **More scales.** `scales(name)` (and `randomScale`) also know `dorian`, `phrygian`, `locrian`,
